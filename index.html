@@ -81,6 +81,327 @@ const ALARM_DB = [
     source:"B-64115EN §8.11 (alarm 85-87), §3.2 (I/O params), Appendix A. Field-confirmed root cause: main-board RS-232 driver/receiver chips (FS18i-A, Nov 2026)." },
 
   // ── ENCODER / DETECTOR ALARMS — COMBINED (SV0361-0369 built-in, SV0380-0387 separate) ──
+  // ── αi-B / βi-B AMPLIFIER ALARMS SV0011–SV0043 (B-65515EN) ─────────────
+  // Three-digit code form ("024") on purpose: a bare "24" is a 7-segment reading.
+  { key:"sv011", codes:["011","SV0011"], title:"Motor Overcurrent (Software)",
+    desc:"Servo software saw an abnormal current command: suspect an unconnected, open-phase, or shorted motor power cable",
+    type:"SV", severity:"high",
+    summary:"The CNC servo software, not the amplifier, caught the abnormal value. The manual points at the motor power cable: unconnected, open phase, or short circuit.",
+    context:"This is raised on the CNC side, so don't expect a matching SVM alarm code. Work the motor power circuit first.",
+    steps:[
+      { title:"Check the motor power lead connections",
+        detail:"Check U, V, W at the SVM and at the motor. A loose or unplugged connector gives this alarm.",
+        warn:"Capacitors hold lethal charge after shutdown. Confirm the red charge LED is off and measure the DC link before touching any power terminal." },
+      { title:"Check for an open phase",
+        detail:"Disconnect the leads from the SVM and measure U-V, V-W, W-U through the cable and motor. All three should read the same. One open reading = broken lead or winding." },
+      { title:"Check for a short circuit",
+        detail:"With the leads off the SVM, check phase to phase and each phase to PE. If bad, disconnect at the motor and test cable and motor separately to see which one it is." },
+      { title:"Replace the bad cable or motor",
+        detail:"Swap in a known-good power cable first if you can. If the motor winding is the bad part, replace the motor." },
+    ],
+    source:"B-65515EN Part II §4.3" },
+  { key:"sv012", codes:["012","SV0012"], title:"SV Safe Torque-Off (STO) Circuit Fault",
+    desc:"The SVM's safe torque-off setting is wrong or its circuit is abnormal: SVM shows 4",
+    type:"SV", severity:"high",
+    summary:"STO parameter setting is incorrect, or the two STO channels (STO-A / STO-B) don't agree.",
+    context:"Read the '4' closely, a blinking bar tells you the axis: top bar blinking = 1st axis, bottom bar = 2nd axis, bottom-left vertical bar = 3rd axis.",
+    steps:[
+      { title:"Check the STO-A and STO-B cables",
+        detail:"The two safe torque-off inputs must both be connected. Reseat both and look for an open circuit on either channel." },
+      { title:"Check both channels switch together",
+        detail:"STO-A and STO-B must change within 10 seconds of each other. One slow or stuck safety relay contact is enough to trip this." },
+      { title:"Check the STO parameter settings",
+        detail:"Confirm the parameters match how the machine is wired: STO used or not used. Suspect this first after an amplifier swap or a parameter restore." },
+      { title:"Replace the SVM",
+        detail:"If wiring, timing, and parameters are all correct, replace the servo amplifier." },
+      { title:"Check the external safety equipment",
+        detail:"Last on the manual's list: the safety PLC or relay that drives the STO inputs may be the faulty part." },
+    ],
+    source:"B-65515EN Part II §4.2.4" },
+  { key:"sv013", codes:["013","SV0013"], title:"SV CPU Bus Failure",
+    desc:"The CPU bus inside the servo amplifier is abnormal: SVM shows 3",
+    type:"SV", severity:"high",
+    summary:"Internal SVM fault. The manual's only action is to replace the servo amplifier.",
+    context:"Nothing in the cabling or the motor causes this one.",
+    steps:[
+      { title:"Replace the SVM",
+        detail:"Confirm which SVM shows 3, then replace that servo amplifier." },
+    ],
+    source:"B-65515EN Part II §4.2.3" },
+  { key:"sv014", codes:["014","SV0014"], title:"SV CPU Watchdog",
+    desc:"CPU watchdog alarm inside the servo amplifier: SVM shows J",
+    type:"SV", severity:"high",
+    summary:"The SVM's own processor stopped responding. The manual's only action is to replace the servo amplifier.",
+    context:"Internal to the amplifier, not a cable or motor problem.",
+    steps:[
+      { title:"Replace the SVM",
+        detail:"Confirm which SVM shows J, then replace that servo amplifier." },
+    ],
+    source:"B-65515EN Part II §4.2.19" },
+  { key:"sv015", codes:["015","SV0015"], title:"SV Driver Low Voltage",
+    desc:"Supply to the SVM's power-element driver dropped: SVM shows a BLINKING 2",
+    type:"SV", severity:"high",
+    summary:"The voltage that drives the SVM's power transistors has dropped. Check the 24 V first.",
+    context:"Blinking 2 is not the same alarm as steady 2. Steady 2 = SV0434, control supply voltage drop.",
+    steps:[
+      { title:"Measure the 24 VDC control supply",
+        detail:"Check the 24 V control voltage feeding the amplifier line-up. A momentary dip counts too, so check what else loads that supply." },
+      { title:"Replace the SVM",
+        detail:"If the 24 V input is good, the driver supply inside the SVM has failed. Replace the servo amplifier." },
+    ],
+    source:"B-65515EN Part II §4.2.12" },
+  { key:"sv016", codes:["016","SV0016"], title:"SV Current Detection Error",
+    desc:"The current-detection circuit in the SVM is abnormal: SVM shows b., c., or d. (with the dot)",
+    type:"SV", severity:"high",
+    summary:"The SVM can't measure its own motor current correctly. Check the 24 V, then the amplifier.",
+    context:"Look for the dot. b. c. d. WITH the dot = this alarm. Without the dot = SV0438, abnormal motor current.",
+    steps:[
+      { title:"Measure the 24 VDC control supply",
+        detail:"Check the 24 V control voltage feeding the amplifier line-up. A momentary dip counts too, so check what else loads that supply." },
+      { title:"Replace the SVM",
+        detail:"If the 24 V is good, the current-detection circuit has failed. Replace the servo amplifier." },
+    ],
+    source:"B-65515EN Part II §4.2.23" },
+  { key:"sv017", codes:["017","SV0017"], title:"SV Internal Serial Bus Failure",
+    desc:"Communication error inside the servo amplifier: SVM shows 11 (two vertical bars)",
+    type:"SV", severity:"high",
+    summary:"The boards inside the SVM aren't talking to each other. Seat the control PCB first.",
+    context:"The SVM has one digit, so 11 is squeezed into it as two vertical bars. Steady = this alarm. Blinking = SV0018.",
+    steps:[
+      { title:"Push the faceplate (control PCB) fully home",
+        detail:"Power off and push the SVM control board in as far as it will go. If it doesn't go in easily, pull it out and push it in again. A half-seated board housing sits lifted." },
+      { title:"Replace the SVM",
+        detail:"If the board is fully seated and 11 stays, replace the servo amplifier." },
+    ],
+    source:"B-65515EN Part II §4.2.9" },
+  { key:"sv018", codes:["018","SV0018"], title:"SV ROM Data Failure",
+    desc:"The ROM in the servo amplifier is abnormal: SVM shows a BLINKING 11 (two vertical bars)",
+    type:"SV", severity:"high",
+    summary:"Internal SVM memory fault. The manual's only action is to replace the servo amplifier.",
+    context:"Steady 11 is a different alarm (SV0017), which can be just a loose control PCB. Confirm it is blinking before you order an amplifier.",
+    steps:[
+      { title:"Replace the SVM",
+        detail:"Confirm the blinking 11, then replace that servo amplifier." },
+    ],
+    source:"B-65515EN Part II §4.2.16" },
+  { key:"sv019", codes:["019","SV0019"], title:"SV Ground Fault (βiSVSP-B)",
+    desc:"Servo ground fault on the βiSVSP-B combined amplifier: BLINKING b, c, or d",
+    type:"SV", severity:"high",
+    summary:"Ground fault on one servo axis. Find out whether it is the cable, the motor, or the amplifier.",
+    context:"The manual lists this alarm by name and code only, for the βiSVSP-B. The steps here are the standard FANUC insulation check from the SV0438 section.",
+    steps:[
+      { title:"Disconnect the motor power leads and release E-stop",
+        detail:"Take the axis's U, V, W off the amplifier. If the alarm still comes back with no motor connected, the amplifier is faulty: replace it.",
+        warn:"Capacitors hold lethal charge after shutdown. Confirm the red charge LED is off and measure the DC link before touching any power terminal." },
+      { title:"Check insulation of U, V, W to PE",
+        detail:"With the leads still off the amplifier, measure each lead to PE. Good insulation points to the amplifier. Bad insulation: go to the next step." },
+      { title:"Separate the motor from the cable",
+        detail:"Disconnect at the motor and test each on its own. Replace whichever has the bad insulation. Coolant in the motor connector is worth checking here." },
+    ],
+    source:"B-65515EN Part VI §2.1 (code), Part II §4.2.17 (method)" },
+  { key:"sv024", codes:["024","SV0024","9204","SP9204"], title:"PS Soft Thermal",
+    desc:"The PS calculates that its IGBT or the AC reactor is too hot: PS shows 15",
+    type:"SV", severity:"high",
+    summary:"This is a calculated temperature, not a sensor. The PS is being worked too hard.",
+    context:"Shows as SV0024 on a servo axis or SP9204 on the spindle, depending on which amplifier reports for the PS. It is the same PS fault.",
+    steps:[
+      { title:"Review how the machine is being run",
+        detail:"Overload is the manual's only listed cause. Look at heavy cutting, frequent spindle accel/decel, and several axes accelerating at the same moment." },
+      { title:"Reduce the load and retest",
+        detail:"Lengthen accel/decel time or ease the cut. If the alarm goes away, the duty cycle was the cause." },
+    ],
+    source:"B-65515EN Part II §4.1.11" },
+  { key:"sv031", codes:["031","SV0031","9211","SP9211"], title:"PS Illegal Parameter",
+    desc:"Power Supply setting parameters are abnormal: PS shows 23",
+    type:"SV", severity:"med",
+    summary:"The αi-B Power Supply has its own parameters in the CNC. They are wrong or haven't been updated.",
+    context:"Typical after a PS replacement or a parameter restore. Start with a power cycle, because the CNC may simply not have updated them yet.",
+    steps:[
+      { title:"Turn the CNC off and on again",
+        detail:"The PS parameters may not have been updated automatically. A full CNC power cycle can clear it." },
+      { title:"Check the PS parameters",
+        detail:"If it returns, set the Power Supply parameters per Chapter 15 of B-65412EN, or restore them from the machine's backup." },
+    ],
+    source:"B-65515EN Part II §4.1.12" },
+  { key:"sv032", codes:["032","SV0032","033","SV0033"], title:"PS Control Axis Error (Servo)",
+    desc:"SV0032 / SV0033: the servo axis that reports for the PS is set wrong in parameter 2557",
+    type:"SV", severity:"med",
+    summary:"A setup alarm, not a broken part. Parameter 2557 doesn't match which axis is wired next to the PS.",
+    context:"Appears right after start-up when amplifiers have been added, removed, or re-ordered. The manual explains errors 1 and 2 only for the spindle (SP9114 / SP9115), and lists the servo pair by name.",
+    steps:[
+      { title:"Find the amplifier closest to the PS",
+        detail:"Follow the CXA2 cable from the PS. The axis on the first amplifier in the chain is the 'PS control axis': it reports PS information to the CNC." },
+      { title:"Let the CNC set it automatically",
+        detail:"Set parameter 11549 bit 0 (APS) to 1. PW0000 (power must be off) appears. Turn the CNC off and on. The CNC fills in 2557 / 4657 itself, and bit 0 goes back to 0.",
+        note:"The manual says to repeat this whenever the amplifier configuration is changed." },
+      { title:"Or set parameter 2557 by hand",
+        detail:"The servo axis that IS the PS control axis gets the amplifier group number (not 0). Every other servo axis gets 0. If the spindle is first after the PS, use 4657 for it instead." },
+    ],
+    source:"B-65515EN Part I §4.1.2, Part VI §2.1" },
+  { key:"sv034", codes:["034","SV0034","9212","SP9212"], title:"PS Hardware Error",
+    desc:"PS or its parameters abnormal, or an unsupported PS sub-module is connected: PS shows 24",
+    type:"SV", severity:"high",
+    summary:"Wrong PS parameters, a sub-module (PFB-R / PFB-C) this PS can't work with, or a failed PS.",
+    context:"PFB-R and PFB-C are the power-failure backup modules. If the machine has none, you can skip that step.",
+    steps:[
+      { title:"Check the PS parameters",
+        detail:"Set the Power Supply parameters per Chapter 15 of B-65412EN, or restore from the machine's backup." },
+      { title:"Check the PS and sub-module order numbers",
+        detail:"If PFB-R or PFB-C modules are fitted, confirm the combination is allowed per Appendix I of B-65412EN. Suspect this after a module was replaced." },
+      { title:"Replace the PS",
+        detail:"If parameters and modules are correct, replace the Power Supply." },
+    ],
+    source:"B-65515EN Part II §4.1.13" },
+  { key:"sv035", codes:["035","SV0035"], title:"SV No Failure (Cause Is Outside the SVM)",
+    desc:"Self-diagnosis found no fault in the servo amplifier: SVM shows '-'",
+    type:"SV", severity:"med",
+    summary:"The amplifier tested itself and is OK. Don't replace it. Look outside it.",
+    context:"The manual lists this alarm by name only. The spindle version (SP9153) is explained, and its causes are outside the amplifier: feedback cable, detector, or an external force on the motor. The same thinking applies here.",
+    steps:[
+      { title:"Open the CNC's own guidance screen",
+        detail:"Press MESSAGE, then [>] until [GUIDE] appears, and press [GUIDE]. Answer YES / NO and it walks you to the likely cause." },
+      { title:"Check the feedback cable",
+        detail:"Reseat the pulsecoder cable at both ends, then swap with a known-good one." },
+      { title:"Check for a mechanical load on the axis",
+        detail:"Brake not releasing, a crash, chips in the way cover, or a vertical axis being pulled down." },
+      { title:"Suspect the detector",
+        detail:"If the cable and the mechanics are good, the pulsecoder is next." },
+    ],
+    source:"B-65515EN Part II §2.2.1, §3.1, §4.4.100" },
+  { key:"sv036", codes:["036","SV0036"], title:"SV Phase Open",
+    desc:"A motor power lead is disconnected or the motor winding is open: SVM shows a BLINKING A",
+    type:"SV", severity:"high",
+    summary:"One motor phase is open: power lead or motor winding. The SVM itself is not on the manual's list.",
+    context:"Blinking A is not the same as steady A (SV0600, DC link current).",
+    steps:[
+      { title:"Check the power leads are connected",
+        detail:"Check U, V, W at the SVM and at the motor connector. Tighten or reseat.",
+        warn:"Capacitors hold lethal charge after shutdown. Confirm the red charge LED is off and measure the DC link before touching any power terminal." },
+      { title:"Check the power cable for an open lead",
+        detail:"Test continuity of each lead end to end. Moving-cable breaks can come and go, so swap in a known-good cable if in doubt." },
+      { title:"Check the motor winding",
+        detail:"Measure U-V, V-W, W-U at the motor. All three should match. An open reading = replace the motor." },
+    ],
+    source:"B-65515EN Part II §4.2.24" },
+  { key:"sv037", codes:["037","SV0037"], title:"SV Failure (Open)",
+    desc:"The SVM's output is open because the amplifier has failed: SVM shows a BLINKING 9",
+    type:"SV", severity:"high",
+    summary:"A power element inside the SVM has failed open. Replace the servo amplifier.",
+    context:"The amplifier found this in its own self-diagnosis. If the lead or motor were open you would get SV0036 instead.",
+    steps:[
+      { title:"Replace the SVM",
+        detail:"Confirm the blinking 9, then replace that servo amplifier." },
+    ],
+    source:"B-65515EN Part II §4.2.15" },
+  { key:"sv038", codes:["038","SV0038"], title:"Failure of Current Control",
+    desc:"Self-diagnosis could not control motor current: SVM shows '-'. A shorted power cable can cause this",
+    type:"SV", severity:"high",
+    summary:"Appears after the amplifier's power-on self-diagnosis. The manual's worked example ends at a short-circuited motor power cable.",
+    context:"Usually follows an IPM alarm (SV0449): after the power cycle the self-diagnosis runs and this alarm replaces it.",
+    steps:[
+      { title:"Open the CNC's guidance screen",
+        detail:"Press MESSAGE, then [>] until [GUIDE] appears, and press [GUIDE]. It may ask for the value of 'SV DGN. INFO.' on the trouble diagnosis monitor: press [CURRENT] there to read it." },
+      { title:"Read SV DGN. INFO.",
+        detail:"1 = the self-diagnosis detected a shorted power cable or motor winding. Answer the guidance question accordingly." },
+      { title:"Check the power cable and motor for a short",
+        detail:"Take U, V, W off the SVM. Check phase to phase and each phase to PE, then separate motor and cable to see which one is bad.",
+        warn:"Capacitors hold lethal charge after shutdown. Confirm the red charge LED is off and measure the DC link before touching any power terminal." },
+      { title:"Replace the bad cable or motor",
+        detail:"Replace whichever part tests short. If both are good, follow the guidance screen's next step before blaming the amplifier." },
+    ],
+    source:"B-65515EN Part II §2.2.1, §3.1" },
+  { key:"sv039", codes:["039","SV0039"], title:"SV Failure (Short)",
+    desc:"A power element inside the SVM is short-circuited: SVM shows a BLINKING 8",
+    type:"SV", severity:"high",
+    summary:"The SVM's power stage is shorted. Replace the servo amplifier.",
+    context:"Before you power up the new SVM, make sure the motor and cable didn't kill the old one.",
+    steps:[
+      { title:"Check motor and cable insulation first",
+        detail:"Field precaution, not in the manual: measure U, V, W to PE with the leads off. A grounded motor or cable can destroy the replacement too.",
+        warn:"Capacitors hold lethal charge after shutdown. Confirm the red charge LED is off and measure the DC link before touching any power terminal." },
+      { title:"Replace the SVM",
+        detail:"Replace the servo amplifier showing the blinking 8." },
+    ],
+    source:"B-65515EN Part II §4.2.14" },
+  { key:"sv040", codes:["040","SV0040","9213","SP9213"], title:"PS External Component Error",
+    desc:"Transformer, input filter, PS cable or PS parameters abnormal: PS shows 25",
+    type:"SV", severity:"high",
+    summary:"Something on the PS input side is unhappy: external transformer or filter, the CX61 / CX62 cable, or PS parameters.",
+    context:"Reseat the connectors and check the input equipment before you suspect the PS.",
+    steps:[
+      { title:"Check connectors CX61 and CX62",
+        detail:"Reseat both, then swap the cable with a known-good one." },
+      { title:"Check the transformer and input filter",
+        detail:"Look for overheating and loose connections on the external input equipment." },
+      { title:"Check the PS parameters",
+        detail:"Set per Chapter 15 of B-65412EN, or restore from backup." },
+      { title:"Replace the PS",
+        detail:"If everything above is good, replace the Power Supply." },
+    ],
+    source:"B-65515EN Part II §4.1.14" },
+  { key:"sv041", codes:["041","SV0041","9214","SP9214"], title:"PS PFB-R Module Alarm",
+    desc:"An alarm occurred in the PFB-R (power-failure backup module): PS shows 26",
+    type:"SV", severity:"high",
+    summary:"The PS is only reporting it. The alarm is in the PFB-R module.",
+    context:"This manual sends you to Appendix I of B-65412EN for the PFB-R alarm details. That book isn't in the app yet.",
+    steps:[
+      { title:"Go to the PFB-R module",
+        detail:"Find the PFB-R in the cabinet and note anything its own display or LEDs show." },
+      { title:"Look it up in B-65412EN Appendix I",
+        detail:"The module's alarm meanings and fixes are in that appendix." },
+    ],
+    source:"B-65515EN Part II §4.1.15" },
+  { key:"sv042", codes:["042","SV0042","9215","SP9215"], title:"PS PFB-C Module Alarm",
+    desc:"An alarm occurred in the PFB-C (power-failure backup module): PS shows 27",
+    type:"SV", severity:"high",
+    summary:"The PS is only reporting it. The alarm is in the PFB-C module.",
+    context:"This manual sends you to the appendix of B-65412EN for the PFB-C alarm details. That book isn't in the app yet.",
+    steps:[
+      { title:"Go to the PFB-C module",
+        detail:"Find the PFB-C in the cabinet and note anything its own display or LEDs show." },
+      { title:"Look it up in the B-65412EN appendix",
+        detail:"The module's alarm meanings and fixes are there." },
+    ],
+    source:"B-65515EN Part II §4.1.16" },
+  { key:"sv043", codes:["043","SV0043","9216","SP9216"], title:"PS Sub-Module Connection Error",
+    desc:"Power-failure backup modules connected wrongly: PS shows 28",
+    type:"SV", severity:"high",
+    summary:"Connection error in the power-failure backup modules (PFB-R / PFB-C).",
+    context:"A cabling or configuration fault. Suspect it after modules were added, moved, or replaced.",
+    steps:[
+      { title:"Check the CXA2A / CXA2B cables",
+        detail:"Reseat and swap the communication cable between the modules. With more than one PFB-R, also check CXA2A and CX55." },
+      { title:"Check the connection order",
+        detail:"PFB-R and PFB-C must be connected in the correct order." },
+      { title:"Count the modules",
+        detail:"Limits: no more than 8 PFB-R, no more than 2 PFB-C, and no more than 15 slaves on the amplifier communication line." },
+      { title:"Check the voltage series",
+        detail:"The PFB modules must be the same supply-voltage series as the PS (200 V or 400 V / HV)." },
+    ],
+    source:"B-65515EN Part II §4.1.17" },
+  { key:"apc_batt", codes:["306","307","308","300","DS0306","DS0307","DS0308","DS0300"], title:"Absolute Pulsecoder Battery (306 / 307 / 308)",
+    desc:"307 / 308 = battery low, change it now. 306 = battery at zero, axis position lost, reference return needed",
+    type:"SV", severity:"med",
+    summary:"Change the battery with the machine power ON and E-stop pressed. Power off can cost you the axis zero positions.",
+    context:"307: replace promptly, in general within one or two weeks. 308: it dropped low at some point, possibly while the power was off. 306: position is already lost and alarm 300 asks for a reference return. Careful on 30i-B / 0i-F: SV0306 and SV0307 are different alarms, only DS0306-0308 are the battery.",
+    steps:[
+      { title:"Power ON, E-stop pressed, charge LED off",
+        detail:"Keep the amplifier powered, press E-stop, and check the red DC link charge LED on the servo amplifier is off.",
+        warn:"Live cabinet: don't touch metal parts while changing the battery." },
+      { title:"Replace the battery",
+        detail:"Separate battery case: change all four D-size alkaline (LR20) or A06B-6050-K061 together, never mix old and new. Built into the αi-B SVM: A06B-6114-K504 lithium on connector CX5X, red = +6 V, black = 0 V. Mind the polarity." },
+      { title:"Use one battery type only",
+        detail:"With built-in batteries, BATL (pin B3) of CXA2A / CXA2B must NOT be connected. Two batteries on the same line can short and overheat." },
+      { title:"Check the voltage and connection if it comes back",
+        detail:"Measure the new battery and reseat its connector. Right after enabling absolute position detection, one CNC power cycle may be needed." },
+      { title:"After 306: reference return",
+        detail:"Zero position is lost. Do the reference position return and check the machine position before running a program." },
+      { title:"Write the date on the case",
+        detail:"Expected life: 2 years per 6 axes for K061 or D-size alkaline, 2 years per 3 axes for A06B-6073-K001, 1 year per 3 axes for A06B-6114-K504.",
+        note:"αi / βi pulsecoders have a backup capacitor: with power off you have less than 10 minutes to finish the swap." },
+    ],
+    source:"B-65515EN Part II §4.3, §5.2" },
+
   { key:"sv_encoder",
     codes:["361","362","363","364","365","366","367","368","369",
            "380","381","382","383","384","385","386","387",
@@ -1009,6 +1330,22 @@ const ALARM_DB = [
         detail:"If the power leads are clean, the DBM path (if any) is good, and the alarm persists, the DB relay or its detection circuit has failed. It is not field-repairable — replace the SVM, or the DBM on axes that use one." },
     ],
     source:"B-65285EN §3.2.14" },
+  { key:"sv659", codes:["659","SV0659"], title:"SV SSM Failure",
+    desc:"The SSM (sub-module) connected to the servo amplifier is abnormal: SVM shows a BLINKING 7",
+    type:"SV", severity:"high",
+    summary:"SSM fault. Check the 24 V and the connection before replacing anything.",
+    context:"Steady 7 is a different alarm: SV0654, dynamic brake relay.",
+    steps:[
+      { title:"Measure the 24 VDC control supply",
+        detail:"Check the 24 V control voltage feeding the amplifier line-up. A momentary dip counts too, so check what else loads that supply." },
+      { title:"Check the SVM-to-SSM connection",
+        detail:"Reseat both ends, then swap the cable with a known-good one." },
+      { title:"Replace the SSM",
+        detail:"If supply and cable are good, the SSM comes first." },
+      { title:"Replace the SVM",
+        detail:"If a good SSM doesn't clear it, replace the servo amplifier." },
+    ],
+    source:"B-65515EN Part II §4.2.13" },
 
   // ── OH ALARMS ─────────────────────────────────────────────────────────────
   { key:"oh700", codes:["700","OH0700"], title:"CNC Control Unit Overheat",
@@ -2639,6 +2976,424 @@ const ALARM_DB = [
 
   // ── PMC ALARMS (B-64115EN §A.2, pp.569-580) ───────────────────────
   // Setup/config (ER), I/O Link, ladder, memory, and system-level PMC faults.
+  // ── αi-B SPINDLE ALARMS (B-65515EN §4.4) ─────────────────────────────────
+  { key:"sp9068", codes:["9068","SP9068"], title:"Illegal Spindle Parameter",
+    desc:"A spindle parameter setting is abnormal: SPM shows 68. DGN 710 tells you which one",
+    type:"SP", severity:"med",
+    summary:"A setting problem, not hardware. DGN 710 on the CNC diagnosis screen gives a status error number. In the app, search ERR + that number to see what it means.",
+    context:"Status errors that come with this alarm: 54, 57, 58, 59, 63, 68, 69, 70, 71, 73.",
+    steps:[
+      { title:"Read DGN 710",
+        detail:"Open the CNC diagnosis screen, number 710, and note the status error number." },
+      { title:"Look the number up",
+        detail:"Search ERR and the number in this app (for example ERR58). It names the parameter to check." },
+      { title:"Correct the parameter",
+        detail:"Fix that parameter or restore the spindle parameters from backup, then power cycle." },
+    ],
+    source:"B-65515EN Part II §4.4.42" },
+  { key:"sp9114", codes:["9114","SP9114"], title:"PS Control Axis Error 1 (Spindle)",
+    desc:"Parameter 4657 is set but this spindle is not the PS control axis: SPM shows b4",
+    type:"SP", severity:"med",
+    summary:"Setup alarm. 4657 has a value on a spindle that isn't first after the Power Supply.",
+    context:"Appears after amplifiers were added, removed, or re-ordered.",
+    steps:[
+      { title:"Find the amplifier closest to the PS",
+        detail:"Follow the CXA2 cable from the PS. The axis on the first amplifier in the chain is the 'PS control axis': it reports PS information to the CNC." },
+      { title:"Let the CNC set it automatically",
+        detail:"Set parameter 11549 bit 0 (APS) to 1. PW0000 (power must be off) appears. Turn the CNC off and on. The CNC fills in 2557 / 4657 itself, and bit 0 goes back to 0.",
+        note:"The manual says to repeat this whenever the amplifier configuration is changed." },
+      { title:"Or set 4657 = 0 by hand",
+        detail:"If this spindle is not the first amplifier after the PS, parameter 4657 must be 0." },
+    ],
+    source:"B-65515EN Part II §4.4.69" },
+  { key:"sp9115", codes:["9115","SP9115"], title:"PS Control Axis Error 2 (Spindle)",
+    desc:"Parameter 4657 is 0 but this spindle IS the PS control axis: SPM shows b5",
+    type:"SP", severity:"med",
+    summary:"Setup alarm. The spindle is first after the Power Supply but 4657 was left at 0.",
+    context:"Appears after amplifiers were added, removed, or re-ordered.",
+    steps:[
+      { title:"Find the amplifier closest to the PS",
+        detail:"Follow the CXA2 cable from the PS. The axis on the first amplifier in the chain is the 'PS control axis': it reports PS information to the CNC." },
+      { title:"Let the CNC set it automatically",
+        detail:"Set parameter 11549 bit 0 (APS) to 1. PW0000 (power must be off) appears. Turn the CNC off and on. The CNC fills in 2557 / 4657 itself, and bit 0 goes back to 0.",
+        note:"The manual says to repeat this whenever the amplifier configuration is changed." },
+      { title:"Or set 4657 by hand",
+        detail:"If this spindle is the first amplifier after the PS, set 4657 to the amplifier group number (not 0)." },
+    ],
+    source:"B-65515EN Part II §4.4.70" },
+  { key:"sp9126", codes:["9126","SP9126"], title:"Spindle Monitoring Speed Exceeded",
+    desc:"Spindle speed went over the monitoring speed five times in a row: SPM shows C6",
+    type:"SP", severity:"high",
+    summary:"Either the sequence commands too much speed, or the monitoring limit is set wrong.",
+    context:"A speed supervision alarm. The amplifier is not on the manual's list.",
+    steps:[
+      { title:"Check the sequence and commanded speed",
+        detail:"Compare the commanded S value with the monitoring speed at the moment it trips." },
+      { title:"Check parameter 4512",
+        detail:"An incorrect 4512 trips this at a normal speed." },
+    ],
+    source:"B-65515EN Part II §4.4.75" },
+  { key:"sp9135", codes:["9135","SP9135"], title:"DCS: Safe Speed Zero Alarm",
+    desc:"Spindle moved more than allowed while safe speed zero was requested: SPM shows d5",
+    type:"SP", severity:"high",
+    summary:"Only with Dual Check Safety. The spindle turned while the machine was asking for safe standstill.",
+    context:"Typical moment: door open or tool change, with the spindle expected to stand still.",
+    steps:[
+      { title:"Check the sequence",
+        detail:"The monitor request must not come on before the spindle has really stopped." },
+      { title:"Check parameters 4460 and 4462",
+        detail:"These set the safe-speed-zero limits. They are safety parameters: compare against the machine builder's values, don't just open them up." },
+    ],
+    source:"B-65515EN Part II §4.4.84" },
+  { key:"sp9136", codes:["9136","SP9136"], title:"DCS: Safe Speed Zero Mismatch",
+    desc:"SPM and CNC disagree on the safe speed zero status: SPM shows d6",
+    type:"SP", severity:"high",
+    summary:"Only with Dual Check Safety. The two safety channels see different things.",
+    context:"The manual lists hardware only: the CPU card in the CNC, or the spindle amplifier.",
+    steps:[
+      { title:"Replace the SPM or the CNC's CPU card",
+        detail:"The manual gives either one. The SPM is normally the easier swap to try first. Back up all CNC data before touching the CPU card." },
+    ],
+    source:"B-65515EN Part II §4.4.85" },
+  { key:"sp9138", codes:["9138","SP9138"], title:"Current Limit Setting Error",
+    desc:"Current limit level is outside what this amplifier can do: SPM shows d8",
+    type:"SP", severity:"med",
+    summary:"Parameter 4526 is out of range for this amplifier.",
+    context:"Suspect it after an amplifier was swapped for a different size, or after a parameter restore.",
+    steps:[
+      { title:"Check parameter 4526",
+        detail:"Correct it to the machine builder's value for this amplifier." },
+    ],
+    source:"B-65515EN Part II §4.4.87" },
+  { key:"sp9142", codes:["9142","SP9142"], title:"Third-Party Serial Sensor Error",
+    desc:"A non-FANUC serial detector reported an internal error: SPM shows E2",
+    type:"SP", severity:"high",
+    summary:"The fault is inside the third-party detector.",
+    context:"Only comes from a third-party detector. FANUC has no further detail on it.",
+    steps:[
+      { title:"Identify the detector",
+        detail:"Note the maker and model from its nameplate." },
+      { title:"Contact the detector manufacturer",
+        detail:"The manual sends you to the maker for the details of the error." },
+    ],
+    source:"B-65515EN Part II §4.4.91" },
+  { key:"sp9143", codes:["9143","SP9143"], title:"Cs High-Speed Switching Command Error",
+    desc:"Cs high-speed switching started before the one-rotation signal was found: SPM shows E3",
+    type:"SP", severity:"med",
+    summary:"A sequence (ladder) fault: the command came too early.",
+    context:"Not a sensor fault by itself. The switching function was used before the one-rotation signal was detected.",
+    steps:[
+      { title:"Correct the sequence",
+        detail:"The one-rotation signal must be detected before the Cs contour high-speed switching command is used." },
+    ],
+    source:"B-65515EN Part II §4.4.92" },
+  { key:"sp9144", codes:["9144","SP9144"], title:"SPM Current Detection Circuit Error",
+    desc:"The current-detection circuit in the SPM is abnormal: SPM shows E4",
+    type:"SP", severity:"high",
+    summary:"Internal amplifier fault. Replace the spindle amplifier.",
+    context:"The manual gives no other cause.",
+    steps:[
+      { title:"Replace the SPM",
+        detail:"Replace the spindle amplifier." },
+    ],
+    source:"B-65515EN Part II §4.4.93" },
+  { key:"sp9145", codes:["9145","SP9145"], title:"SPM Driver Low Voltage",
+    desc:"Supply to the SPM's driver circuit dropped: SPM shows E5",
+    type:"SP", severity:"high",
+    summary:"Often contact or 24 V, not the amplifier. Work the easy items first.",
+    context:"The spindle version of SV0015.",
+    steps:[
+      { title:"Push the faceplate (control PCB) fully home",
+        detail:"Power off and push the SPM control board in as far as it will go. If it doesn't go in easily, pull it out and push it in again. A half-seated board housing sits lifted." },
+      { title:"Measure the 24 VDC control supply",
+        detail:"Check the 24 V control voltage feeding the amplifier line-up. A momentary dip counts too, so check what else loads that supply." },
+      { title:"Check the CXA2A / CXA2B cable",
+        detail:"Confirm it is connected correctly, reseat it, then swap with a known-good cable." },
+      { title:"Replace the SPM",
+        detail:"If all three check out, replace the spindle amplifier." },
+    ],
+    source:"B-65515EN Part II §4.4.94" },
+  { key:"sp9148", codes:["9148","SP9148"], title:"Spindle Axis Number Not Set",
+    desc:"The spindle software found no axis number set: SPM shows E8",
+    type:"SP", severity:"med",
+    summary:"The manual's action is simply a power cycle.",
+    context:"If it returns after every power-up, look at what was changed on the CNC last.",
+    steps:[
+      { title:"Turn the power off and on",
+        detail:"Full power cycle of CNC and amplifiers." },
+    ],
+    source:"B-65515EN Part II §4.4.95" },
+  { key:"sp9149", codes:["9149","SP9149"], title:"External Current Sensor Offset: Phase U",
+    desc:"Bad feedback from the external current sensor, phase U: SPM shows E9",
+    type:"SP", severity:"high",
+    summary:"Cable, filter module, or SPM, in that order.",
+    context:"Only on machines with a filter module and external current sensor. F0 is the same fault on phase V.",
+    steps:[
+      { title:"Reseat, then swap the filter-module cable",
+        detail:"The cable between the filter module and the SPM is the first item on the manual's list. Reseat both ends, then replace it with a known-good one." },
+      { title:"Replace the filter module",
+        detail:"If a good cable changes nothing, the filter module is next." },
+      { title:"Replace the SPM",
+        detail:"If cable and filter module are both proven good, replace the spindle amplifier." },
+    ],
+    source:"B-65515EN Part II §4.4.96" },
+  { key:"sp9150", codes:["9150","SP9150"], title:"External Current Sensor Offset: Phase V",
+    desc:"Bad feedback from the external current sensor, phase V: SPM shows F0",
+    type:"SP", severity:"high",
+    summary:"Cable, filter module, or SPM, in that order.",
+    context:"Only on machines with a filter module and external current sensor. E9 is the same fault on phase U.",
+    steps:[
+      { title:"Reseat, then swap the filter-module cable",
+        detail:"The cable between the filter module and the SPM is the first item on the manual's list. Reseat both ends, then replace it with a known-good one." },
+      { title:"Replace the filter module",
+        detail:"If a good cable changes nothing, the filter module is next." },
+      { title:"Replace the SPM",
+        detail:"If cable and filter module are both proven good, replace the spindle amplifier." },
+    ],
+    source:"B-65515EN Part II §4.4.97" },
+  { key:"sp9151", codes:["9151","SP9151"], title:"Filter Module Error",
+    desc:"An error was detected in the filter module: SPM shows F1",
+    type:"SP", severity:"high",
+    summary:"Cable, filter module, or SPM, in that order.",
+    context:"Only on machines with a filter module.",
+    steps:[
+      { title:"Reseat, then swap the filter-module cable",
+        detail:"The cable between the filter module and the SPM is the first item on the manual's list. Reseat both ends, then replace it with a known-good one." },
+      { title:"Replace the filter module",
+        detail:"If a good cable changes nothing, the filter module is next." },
+      { title:"Replace the SPM",
+        detail:"If cable and filter module are both proven good, replace the spindle amplifier." },
+    ],
+    source:"B-65515EN Part II §4.4.98" },
+  { key:"sp9152", codes:["9152","SP9152"], title:"External Current Sensor Disconnected",
+    desc:"External current sensor feedback is missing: SPM shows F2",
+    type:"SP", severity:"high",
+    summary:"Cable, filter module, or SPM, in that order.",
+    context:"'Disconnected' makes the cable the first suspect.",
+    steps:[
+      { title:"Reseat, then swap the filter-module cable",
+        detail:"The cable between the filter module and the SPM is the first item on the manual's list. Reseat both ends, then replace it with a known-good one." },
+      { title:"Replace the filter module",
+        detail:"If a good cable changes nothing, the filter module is next." },
+      { title:"Replace the SPM",
+        detail:"If cable and filter module are both proven good, replace the spindle amplifier." },
+    ],
+    source:"B-65515EN Part II §4.4.99" },
+  { key:"sp9153", codes:["9153","SP9153"], title:"SP No Failure (Cause Is Outside the SPM)",
+    desc:"Self-diagnosis found the spindle amplifier OK. The fault is elsewhere: SPM shows F3",
+    type:"SP", severity:"med",
+    summary:"Don't replace the amplifier. The manual says a component other than the SPM is abnormal.",
+    context:"This is the result of the αi-B's self-diagnosis.",
+    steps:[
+      { title:"Check the speed feedback cable",
+        detail:"Disconnected, poor contact, or connected wrongly. Reseat it, then swap with a known-good cable." },
+      { title:"Check for an external force on the spindle",
+        detail:"Something turning or holding the spindle motor: remove or reduce it." },
+      { title:"Replace the detector",
+        detail:"If the cable is good and the speed feedback is still abnormal, replace the detector." },
+    ],
+    source:"B-65515EN Part II §4.4.100" },
+  { key:"sp9154", codes:["9154","SP9154"], title:"Spindle Phase Open",
+    desc:"A spindle motor power lead is open: SPM shows F4",
+    type:"SP", severity:"high",
+    summary:"Contactor, lead, or motor winding. The SPM is not on the list.",
+    context:"If the machine has output (Y/Δ) switching or spindle switching, look at the contactor first.",
+    steps:[
+      { title:"Check the magnetic contactor",
+        detail:"Check that every pole really closes and passes. Replace the contactor if one is burnt.",
+        warn:"Capacitors hold lethal charge after shutdown. Confirm the red charge LED is off and measure the DC link before touching any power terminal." },
+      { title:"Check the power leads",
+        detail:"Check U, V, W connections at the SPM and the motor, and continuity end to end." },
+      { title:"Check the motor winding",
+        detail:"Measure U-V, V-W, W-U at the motor. All three should match. Open = replace the spindle motor." },
+    ],
+    source:"B-65515EN Part II §4.4.101" },
+  { key:"sp9155", codes:["9155","SP9155"], title:"SPM Failure (Open)",
+    desc:"The spindle amplifier's output has failed open: SPM shows F5",
+    type:"SP", severity:"high",
+    summary:"The amplifier has failed. Replace it.",
+    context:"If the lead or motor were open you would get F4 instead.",
+    steps:[
+      { title:"Replace the SPM",
+        detail:"Replace the spindle amplifier." },
+    ],
+    source:"B-65515EN Part II §4.4.102" },
+  { key:"sp9156", codes:["9156","SP9156"], title:"Failure of Spindle Current Control",
+    desc:"The spindle amplifier's current control is defective: SPM shows F6",
+    type:"SP", severity:"high",
+    summary:"Collect the data and contact FANUC. The manual gives no field repair.",
+    context:"The servo version is SV0038, where a shorted power cable is a known cause, so a quick insulation check is worthwhile.",
+    steps:[
+      { title:"Check spindle power leads and motor for a short",
+        detail:"Field precaution, not in this manual section: with the leads off the SPM, check phase to phase and each phase to PE.",
+        warn:"Capacitors hold lethal charge after shutdown. Confirm the red charge LED is off and measure the DC link before touching any power terminal." },
+      { title:"Record it and contact FANUC",
+        detail:"Note the program block where it happened and what the operator was doing, and save all parameters. The manual gives no field repair for this alarm: with that information in hand, contact FANUC." },
+    ],
+    source:"B-65515EN Part II §4.4.103" },
+  { key:"sp9157", codes:["9157","SP9157"], title:"SPM Failure (Short)",
+    desc:"The spindle amplifier's power stage is shorted: SPM shows F7",
+    type:"SP", severity:"high",
+    summary:"The amplifier has failed. Replace it.",
+    context:"Before you power up the new SPM, make sure the motor and cable didn't kill the old one.",
+    steps:[
+      { title:"Check motor and cable insulation first",
+        detail:"Field precaution, not in the manual: measure U, V, W to PE with the leads off.",
+        warn:"Capacitors hold lethal charge after shutdown. Confirm the red charge LED is off and measure the DC link before touching any power terminal." },
+      { title:"Replace the SPM",
+        detail:"Replace the spindle amplifier." },
+    ],
+    source:"B-65515EN Part II §4.4.104" },
+  { key:"sp9158", codes:["9158","SP9158"], title:"DCS: Acceptance Test Mode Mismatch",
+    desc:"SPM and CNC disagree on the acceptance test mode: SPM shows F8",
+    type:"SP", severity:"high",
+    summary:"Only with Dual Check Safety. The two sides are in different modes.",
+    context:"The manual lists hardware only: the CPU card in the CNC, or the spindle amplifier.",
+    steps:[
+      { title:"Replace the SPM or the CNC's CPU card",
+        detail:"The manual gives either one. The SPM is normally the easier swap to try first. Back up all CNC data before touching the CPU card." },
+    ],
+    source:"B-65515EN Part II §4.4.105" },
+  { key:"sp9160", codes:["9160","SP9160"], title:"SPM Thermistor Disconnected",
+    desc:"Thermistor disconnection detected: SPM shows G0",
+    type:"SP", severity:"high",
+    summary:"The manual treats this as a failed amplifier. Replace the SPM.",
+    context:"Don't confuse it with 06 (SP9006), the temperature sensor inside the spindle MOTOR. That one is usually cable or motor.",
+    steps:[
+      { title:"Replace the SPM",
+        detail:"Replace the spindle amplifier." },
+    ],
+    source:"B-65515EN Part II §4.4.106" },
+  { key:"sp9161", codes:["9161","SP9161"], title:"Spindle Power Cable Short Circuit",
+    desc:"The spindle motor power lead is short-circuited: SPM shows G1",
+    type:"SP", severity:"high",
+    summary:"Cable first, then motor. The amplifier is not on the manual's list.",
+    context:"Prove which half is shorted before ordering a motor.",
+    steps:[
+      { title:"Check the power lead connection",
+        detail:"Look for a wrong or touching connection at the SPM, contactor, and motor terminal box.",
+        warn:"Capacitors hold lethal charge after shutdown. Confirm the red charge LED is off and measure the DC link before touching any power terminal." },
+      { title:"Separate cable and motor",
+        detail:"Disconnect at the motor and test each one phase to phase and to PE. Replace a bad cable." },
+      { title:"Replace the motor",
+        detail:"If the cable is good, the motor may be defective." },
+    ],
+    source:"B-65515EN Part II §4.4.107" },
+  { key:"sp9162", codes:["9162","SP9162"], title:"Spindle Position Data Delay",
+    desc:"Spindle position data transfer failed: SPM shows G2",
+    type:"SP", severity:"med",
+    summary:"Collect the data and contact FANUC.",
+    context:"The manual gives no field repair.",
+    steps:[
+      { title:"Record it and contact FANUC",
+        detail:"Note the program block where it happened and what the operator was doing, and save all parameters. The manual gives no field repair for this alarm: with that information in hand, contact FANUC." },
+    ],
+    source:"B-65515EN Part II §4.4.108" },
+  { key:"sp9163", codes:["9163","SP9163"], title:"Spindle Position Data Not Updated",
+    desc:"Spindle position data was not updated: SPM shows G3",
+    type:"SP", severity:"med",
+    summary:"Collect the data and contact FANUC.",
+    context:"The manual gives no field repair.",
+    steps:[
+      { title:"Record it and contact FANUC",
+        detail:"Note the program block where it happened and what the operator was doing, and save all parameters. The manual gives no field repair for this alarm: with that information in hand, contact FANUC." },
+    ],
+    source:"B-65515EN Part II §4.4.109" },
+  { key:"sp9164", codes:["9164","SP9164"], title:"EGB Master Sensor Signal Error",
+    desc:"Master-axis sensor signal into the slave amplifier is abnormal: SPM shows G4",
+    type:"SP", severity:"high",
+    summary:"Spindle EGB with the master sensor wired directly to the slave amplifier. The signal at connector JYA4 is bad.",
+    context:"For hobbing and polygon-type machines that use this wiring. Troubleshoot it like alarm 83 (SP9083), but on the JYA4 input.",
+    steps:[
+      { title:"Reseat and swap the JYA4 cable",
+        detail:"The master sensor signal enters the slave SPM at JYA4. Reseat, then swap with a known-good cable." },
+      { title:"Work the SP9083 card on this input",
+        detail:"The manual sends you to alarm 83 for the rest: sensor signal, adjustment, and shielding. Apply it to the master sensor." },
+    ],
+    source:"B-65515EN Part II §4.4.110" },
+  { key:"sp9165", codes:["9165","SP9165"], title:"Control Method Changed",
+    desc:"Bit 7 of parameter 4000 was changed: SPM shows G5",
+    type:"SP", severity:"med",
+    summary:"Check the bit, then restart both the CNC and the amplifiers.",
+    context:"Follows a parameter edit or restore.",
+    steps:[
+      { title:"Check parameter 4000 bit 7",
+        detail:"Compare with the machine's parameter backup and correct it if it was changed by mistake." },
+      { title:"Turn CNC AND amplifier off and on",
+        detail:"Both have to be powered down for the setting to take effect." },
+    ],
+    source:"B-65515EN Part II §4.4.111" },
+  { key:"sp9166", codes:["9166","SP9166"], title:"Guide Bush Spindle Sync Excess Error",
+    desc:"Guide bush and spindle lost synchronization: SPM shows G6",
+    type:"SP", severity:"high",
+    summary:"Only on machines using the spindle synchronization function for a guide bush (Swiss-type).",
+    context:"Think of the bush as well as the spindle: a tight bush, or chips and swarf in it, loads the motor.",
+    steps:[
+      { title:"Review the load",
+        detail:"Overload is the manual's first cause. Check cutting conditions, and check the guide bush turns freely and isn't clamped too tight on the bar." },
+      { title:"Check the power leads and motor",
+        detail:"The manual lists a defective power lead or spindle motor. Test continuity and insulation.",
+        warn:"Capacitors hold lethal charge after shutdown. Confirm the red charge LED is off and measure the DC link before touching any power terminal." },
+      { title:"Replace the SPM",
+        detail:"If load, leads, and motor are good, replace the spindle amplifier." },
+    ],
+    source:"B-65515EN Part II §4.4.112" },
+  { key:"sp9167", codes:["9167","SP9167"], title:"Spindle Control Sequence Error",
+    desc:"The ladder sequence to the spindle is abnormal: SPM shows G7. DGN 710 tells you why",
+    type:"SP", severity:"med",
+    summary:"A ladder / sequence problem, not hardware. DGN 710 on the CNC diagnosis screen gives a status error number. In the app, search ERR + that number to see what it means.",
+    context:"Status errors that come with this alarm: 60, 64, 72.",
+    steps:[
+      { title:"Read DGN 710",
+        detail:"Open the CNC diagnosis screen, number 710, and note the status error number." },
+      { title:"Look the number up",
+        detail:"Search ERR and the number in this app (for example ERR60)." },
+      { title:"Correct the ladder sequence",
+        detail:"Usually a job for the machine builder. If DGN 710 shows a number that isn't listed, contact FANUC." },
+    ],
+    source:"B-65515EN Part II §4.4.113" },
+  { key:"sp9168", codes:["9168","SP9168"], title:"Spindle-to-Motor Connection Error",
+    desc:"The belt or coupling between motor and spindle is loose or broken: SPM shows G8",
+    type:"SP", severity:"high",
+    summary:"Mechanical. Go and look at the belt.",
+    context:"The amplifier has worked out that motor and spindle no longer move together.",
+    steps:[
+      { title:"Check the belt",
+        detail:"Machine locked out. Look for a broken, loose, glazed, or oily belt. Check tension and pulleys." },
+      { title:"Check the rest of the drive",
+        detail:"Coupling, pulley keys, and setscrews, on machines without a belt." },
+    ],
+    source:"B-65515EN Part II §4.4.114" },
+  { key:"sp9169", codes:["9169","SP9169"], title:"SP Safe Torque-Off (STO) Circuit Fault",
+    desc:"The spindle's safe torque-off circuit has an error: SPM shows G9",
+    type:"SP", severity:"high",
+    summary:"Check switch SW1 on the SPM against parameter 4542 bit 1. Classic after an SPM swap.",
+    context:"SW1 OFF = STO is used. SW1 ON = STO is not used. Parameter 4542 bit 1 must say the same: 1 = used, 0 = not used.",
+    steps:[
+      { title:"Compare SW1 with parameter 4542 bit 1",
+        detail:"STO not used: SW1 ON and 4542#1 = 0. STO used: SW1 OFF and 4542#1 = 1. Any other combination gives this alarm.",
+        warn:"Copy SW1 from the old amplifier. Never switch STO off to get a machine running." },
+      { title:"Check the STO-A and STO-B cables",
+        detail:"The two safe torque-off inputs must both be connected. Reseat both and look for an open circuit on either channel." },
+      { title:"Check both channels switch together",
+        detail:"STO-A and STO-B must change within 10 seconds of each other. One slow or stuck safety relay contact is enough to trip this." },
+      { title:"Replace the SPM",
+        detail:"If switch, parameter, cables, and timing are good, replace the spindle amplifier." },
+      { title:"Check the external safety equipment",
+        detail:"Last on the manual's list: the safety PLC or other equipment driving STO." },
+    ],
+    source:"B-65515EN Part II §4.4.115" },
+  { key:"sp9170", codes:["9170","SP9170"], title:"Smart Rigid Tap Overrun",
+    desc:"Overrun at the hole bottom or on return to R during rigid tapping: SPM shows H0",
+    type:"SP", severity:"high",
+    summary:"Collect the data and contact FANUC. The manual gives no field repair.",
+    context:"Check the tap and the part before you continue: the spindle went further than it should have.",
+    steps:[
+      { title:"Record it and contact FANUC",
+        detail:"Note the program block where it happened and what the operator was doing, and save all parameters. The manual gives no field repair for this alarm: with that information in hand, contact FANUC." },
+    ],
+    source:"B-65515EN Part II §4.4.116" },
+
   { key:"pmc_er32", codes:["ER32"], title:"No I/O Device",
     desc:"An I/O device (I/O Link, connection unit, or Power Mate) is not connected or was powered on after the CNC.",
     type:"PMC", severity:"high",
@@ -3717,6 +4472,125 @@ const SPM_ALARM_DB = [
       { title:"Replace the detection circuit", detail:"If parameters and adjustment are good." },
     ],
     source:"B-65285EN §3.4.82" },
+  // ── αi-B / βi-B codes (B-65515EN). `cnc` points at the full card, so steps live in one place. ──
+  { code:"35", title:"Motor Speed Mismatch (Position Coder vs Software)",
+    desc:"Sensor-less spindle models only (βiIc). The speed from the position coder doesn't match the speed the software calculates: direction bits, gear ratio, clutch/gear signals, belt slip, or cutting overload. CNC shows SP9035.",
+    source:"B-65515EN Part II §4.4.24" },
+  { code:"A3", title:"Safe Torque-Off (STO) Circuit Error (αi-B)",
+    desc:"An error occurred in the SPM's safe torque-off circuit. The manual says to check how it happens and contact FANUC.",
+    steps:[
+      { title:"Check the STO-A and STO-B cables",
+        detail:"The two safe torque-off inputs must both be connected. Reseat both and look for an open circuit on either channel." },
+      { title:"Check both channels switch together",
+        detail:"STO-A and STO-B must change within 10 seconds of each other. One slow or stuck safety relay contact is enough to trip this." },
+      { title:"Record it and contact FANUC",
+        detail:"Note the program block where it happened and what the operator was doing, and save all parameters. The manual gives no field repair for this alarm: with that information in hand, contact FANUC." },
+    ],
+    source:"B-65515EN Part I §4.3.1" },
+  { code:"UU", title:"FSSB Communication Error, COP10B (αi-B)",
+    desc:"Fiber-optic (FSSB) break seen on the SPM's COP10B side. Same method as servo code U.",
+    steps:[
+      { title:"Find the U / L boundary",
+        detail:"Read every amplifier. The break is where the displays change from L (or LL) to U (or UU)." },
+      { title:"Swap the optical cable at the boundary",
+        detail:"Of the units showing U, take the one closest to the CNC and replace the optical cable on its COP10B." },
+      { title:"Replace the amplifier at the boundary",
+        detail:"First the unit closest to the CNC showing U, then the next unit on its COP10B side." },
+      { title:"Replace the CNC servo card",
+        detail:"Last item on the manual's list." },
+    ],
+    source:"B-65515EN Part II §4.4.117, §4.2.21" },
+  { code:"LL", title:"FSSB Communication Error, COP10A (αi-B)",
+    desc:"Fiber-optic (FSSB) break seen on the SPM's COP10A side. Same method as servo code L.",
+    steps:[
+      { title:"Find the L / U boundary",
+        detail:"Read every amplifier. The break is where the displays change from L (or LL) to U (or UU)." },
+      { title:"Swap the optical cable at the boundary",
+        detail:"Of the units showing L, take the one furthest from the CNC and replace the optical cable on its COP10A." },
+      { title:"Replace the amplifier at the boundary",
+        detail:"First the unit furthest from the CNC showing L, then the next unit on its COP10A side." },
+    ],
+    source:"B-65515EN Part II §4.4.118, §4.2.22" },
+  { code:"M4", title:"PS Soft Thermal (βiSVSP-B)",
+    desc:"The PS calculates that its IGBT or the AC reactor is too hot.", cnc:"9204" },
+  { code:"L1", title:"PS Illegal Parameter (βiSVSP-B)",
+    desc:"Power Supply setting parameters are abnormal.", cnc:"9211" },
+  { code:"L2", title:"PS Hardware Error (βiSVSP-B)",
+    desc:"PS or its parameters abnormal, or an unsupported PS sub-module is connected.", cnc:"9212" },
+  { code:"L3", title:"PS External Component Error (βiSVSP-B)",
+    desc:"Transformer, input filter, PS cable or PS parameters abnormal.", cnc:"9213" },
+  { code:"L4", title:"PS PFB-R Module Alarm (βiSVSP-B)",
+    desc:"An alarm occurred in the PFB-R (power-failure backup module).", cnc:"9214" },
+  { code:"L5", title:"PS PFB-C Module Alarm (βiSVSP-B)",
+    desc:"An alarm occurred in the PFB-C (power-failure backup module).", cnc:"9215" },
+  { code:"L6", title:"PS Sub-Module Connection Error (βiSVSP-B)",
+    desc:"Power-failure backup modules connected wrongly.", cnc:"9216" },
+  { code:"68", title:"Illegal Spindle Parameter",
+    desc:"A spindle parameter setting is abnormal.", cnc:"9068" },
+  { code:"b4", title:"PS Control Axis Error 1 (Spindle)",
+    desc:"Parameter 4657 is set but this spindle is not the PS control axis.", cnc:"9114" },
+  { code:"b5", title:"PS Control Axis Error 2 (Spindle)",
+    desc:"Parameter 4657 is 0 but this spindle IS the PS control axis.", cnc:"9115" },
+  { code:"C6", title:"Spindle Monitoring Speed Exceeded",
+    desc:"Spindle speed went over the monitoring speed five times in a row.", cnc:"9126" },
+  { code:"d5", title:"DCS: Safe Speed Zero Alarm",
+    desc:"Spindle moved more than allowed while safe speed zero was requested.", cnc:"9135" },
+  { code:"d6", title:"DCS: Safe Speed Zero Mismatch",
+    desc:"SPM and CNC disagree on the safe speed zero status.", cnc:"9136" },
+  { code:"d8", title:"Current Limit Setting Error",
+    desc:"Current limit level is outside what this amplifier can do.", cnc:"9138" },
+  { code:"E2", title:"Third-Party Serial Sensor Error",
+    desc:"A non-FANUC serial detector reported an internal error.", cnc:"9142" },
+  { code:"E3", title:"Cs High-Speed Switching Command Error",
+    desc:"Cs high-speed switching started before the one-rotation signal was found.", cnc:"9143" },
+  { code:"E4", title:"SPM Current Detection Circuit Error",
+    desc:"The current-detection circuit in the SPM is abnormal.", cnc:"9144" },
+  { code:"E5", title:"SPM Driver Low Voltage",
+    desc:"Supply to the SPM's driver circuit dropped.", cnc:"9145" },
+  { code:"E8", title:"Spindle Axis Number Not Set",
+    desc:"The spindle software found no axis number set.", cnc:"9148" },
+  { code:"E9", title:"External Current Sensor Offset: Phase U",
+    desc:"Bad feedback from the external current sensor, phase U.", cnc:"9149" },
+  { code:"F0", title:"External Current Sensor Offset: Phase V",
+    desc:"Bad feedback from the external current sensor, phase V.", cnc:"9150" },
+  { code:"F1", title:"Filter Module Error",
+    desc:"An error was detected in the filter module.", cnc:"9151" },
+  { code:"F2", title:"External Current Sensor Disconnected",
+    desc:"External current sensor feedback is missing.", cnc:"9152" },
+  { code:"F3", title:"SP No Failure (Cause Is Outside the SPM)",
+    desc:"Self-diagnosis found the spindle amplifier OK. The fault is elsewhere.", cnc:"9153" },
+  { code:"F4", title:"Spindle Phase Open",
+    desc:"A spindle motor power lead is open.", cnc:"9154" },
+  { code:"F5", title:"SPM Failure (Open)",
+    desc:"The spindle amplifier's output has failed open.", cnc:"9155" },
+  { code:"F6", title:"Failure of Spindle Current Control",
+    desc:"The spindle amplifier's current control is defective.", cnc:"9156" },
+  { code:"F7", title:"SPM Failure (Short)",
+    desc:"The spindle amplifier's power stage is shorted.", cnc:"9157" },
+  { code:"F8", title:"DCS: Acceptance Test Mode Mismatch",
+    desc:"SPM and CNC disagree on the acceptance test mode.", cnc:"9158" },
+  { code:"G0", title:"SPM Thermistor Disconnected",
+    desc:"Thermistor disconnection detected.", cnc:"9160" },
+  { code:"G1", title:"Spindle Power Cable Short Circuit",
+    desc:"The spindle motor power lead is short-circuited.", cnc:"9161" },
+  { code:"G2", title:"Spindle Position Data Delay",
+    desc:"Spindle position data transfer failed.", cnc:"9162" },
+  { code:"G3", title:"Spindle Position Data Not Updated",
+    desc:"Spindle position data was not updated.", cnc:"9163" },
+  { code:"G4", title:"EGB Master Sensor Signal Error",
+    desc:"Master-axis sensor signal into the slave amplifier is abnormal.", cnc:"9164" },
+  { code:"G5", title:"Control Method Changed",
+    desc:"Bit 7 of parameter 4000 was changed.", cnc:"9165" },
+  { code:"G6", title:"Guide Bush Spindle Sync Excess Error",
+    desc:"Guide bush and spindle lost synchronization.", cnc:"9166" },
+  { code:"G7", title:"Spindle Control Sequence Error",
+    desc:"The ladder sequence to the spindle is abnormal.", cnc:"9167" },
+  { code:"G8", title:"Spindle-to-Motor Connection Error",
+    desc:"The belt or coupling between motor and spindle is loose or broken.", cnc:"9168" },
+  { code:"G9", title:"SP Safe Torque-Off (STO) Circuit Fault",
+    desc:"The spindle's safe torque-off circuit has an error.", cnc:"9169" },
+  { code:"H0", title:"Smart Rigid Tap Overrun",
+    desc:"Overrun at the hole bottom or on return to R during rigid tapping.", cnc:"9170" },
 ];
 
 // ── SPM STATUS ERROR CODES (yellow ERR LED on the αiSP 2-digit display) ─
@@ -3796,6 +4670,39 @@ const SPM_ERROR_DB = [
     desc:"The parameter settings do not support the αiCZ sensor (serial). Recheck the sensor parameters — the exact items depend on the spindle software series/edition (9D80)." },
   { code:"44", title:"Control period setting not supported",
     desc:"The spindle amplifier does not support the set control period. Check parameter 4012." },
+  // ── added from αi-B manual B-65515EN ──
+  { code:"45", title:"Output limit during cutting not supported",
+    desc:"The setting for maximum output limit during cutting isn't supported on this system. Disable the function: set parameter 4011 bit 6 to 0.", source:"B-65515EN Part I §4.3.3" },
+  { code:"46", title:"Nano-command spindle sync not supported",
+    desc:"The CNC system software does not support spindle synchronous control with nano-command. Check the CNC software series and edition.", source:"B-65515EN Part I §4.3.3" },
+  { code:"54", title:"FSSB rigid tap and servo EGB both on (SP9068)",
+    desc:"FSSB high-speed rigid tapping and servo EGB (FSSB method) can't be used together. Turn one off: 4549 bit 1 = 0 (rigid tap) or 4549 bit 2 = 0 (EGB). Comes with alarm SP9068.", source:"B-65515EN Part I §4.3.3" },
+  { code:"57", title:"Orientation + reference return setting wrong (SP9068)",
+    desc:"Optimum orientation and servo-mode reference return are used together but the return speed is 0. Set a non-zero value in parameter 4074. Comes with alarm SP9068.", source:"B-65515EN Part I §4.3.3" },
+  { code:"58", title:"Safe speed monitoring setting wrong (SP9068)",
+    desc:"The parameters don't support safe speed monitoring using the spindle speed. Check parameter 4002 bits 3 to 0. Comes with alarm SP9068.", source:"B-65515EN Part I §4.3.3" },
+  { code:"59", title:"Orientation stop unit setting wrong (SP9068)",
+    desc:"The orientation stop position unit 360/32768 deg is not usable: either the CNC software doesn't support it, or it is combined with orientation during spindle sync (4014 bit 6 = 1), which isn't allowed. Comes with alarm SP9068.", source:"B-65515EN Part I §4.3.3" },
+  { code:"60", title:"Spindle phase sync sequence wrong (SP9167)",
+    desc:"Phase synchronization was commanded in the wrong sequence. If 4006 bit 3 = 1, the one-rotation signal is not detected automatically, so it must be found before the phase sync command. Comes with alarm SP9167.", source:"B-65515EN Part I §4.3.3" },
+  { code:"63", title:"DC-link stabilizer not supported (SP9068)",
+    desc:"The spindle software does not support the DC-link stabilizer during power failure. Check the spindle software series and edition. Comes with alarm SP9068.", source:"B-65515EN Part I §4.3.3" },
+  { code:"64", title:"Gear changed during servo EGB (SP9167)",
+    desc:"The gear was changed during servo EGB (FSSB method) while the arbitrary gear ratio function is in use. Don't change gear in that mode. Comes with alarm SP9167.", source:"B-65515EN Part I §4.3.3" },
+  { code:"67", title:"Smart load meter not supported",
+    desc:"The CNC system software does not support the smart load meter. Check the CNC software series and edition.", source:"B-65515EN Part I §4.3.3" },
+  { code:"68", title:"Third-party sensor resistor setting wrong (SP9068)",
+    desc:"Terminating resistance for third-party analog sensors is enabled while the sensor is set as a FANUC one. Check the sensor type (4002 bits 3 to 0, 4010 bits 2 to 0) against 4004 bits 7 and 6. Comes with alarm SP9068.", source:"B-65515EN Part I §4.3.3" },
+  { code:"69", title:"Smart rigid tapping can't be used (SP9068)",
+    desc:"Magnetic flux constants 4105 and 4107 are not set, or smart rigid tapping is combined with sensor-less drive or differential speed control. Comes with alarm SP9068.", source:"B-65515EN Part I §4.3.3" },
+  { code:"70", title:"Third-party temperature sensor setting wrong (SP9068)",
+    desc:"KTY-84 and Pt1000 temperature sensors are both enabled. Only one can be used: check 4397 bit 4 and 4587. Comes with alarm SP9068.", source:"B-65515EN Part I §4.3.3" },
+  { code:"71", title:"Current detection setting wrong (SP9068)",
+    desc:"The current detection setting is not available on this amplifier. Set parameter 4744 to 0. Comes with alarm SP9068.", source:"B-65515EN Part I §4.3.3" },
+  { code:"72", title:"Power line reverse connection sequence wrong (SP9167)",
+    desc:"The reverse-connection function is on (4549 bit 6 = 1) but its permission signal came too late. It must be input before the power is turned on. Comes with alarm SP9167.", source:"B-65515EN Part I §4.3.3" },
+  { code:"73", title:"Disturbance elimination / FSC-EGB hybrid error (SP9068)",
+    desc:"Set 4012 bit 5 to 0. Then check that the two spindle amplifiers are communicating: 4352 bits 7 and 6 on master and slave, and the cable between them. Comes with alarm SP9068.", source:"B-65515EN Part I §4.3.3" },
 ];
 
 // ── PSM AMPLIFIER ALARM CODES (single digit on αiPS 7-segment) ─────────────
@@ -3824,6 +4731,27 @@ const PSM_ALARM_DB = [
     desc:"Regenerative resistor temperature abnormally high. Check wiring, resistor spec, reduce accel/decel duty, check cooling fan.", cnc:"440" },
   { code:"P", title:"Communication Error Between Amplifiers",
     desc:"Communication error between PSM and connected amplifiers. Check CXA2A connector and cable.", cnc:"604" },
+  // ── αi-B two-digit codes (B-65515EN §4.1). On αi-B, codes 1–7 above read 01–07. ──
+  { code:"10", title:"Heatsink Cooling Fan Stopped (αi-B)",
+    desc:"Same fault as code A on the older αiPS. Check the heatsink fan turns, push the control PCB fully home, then replace the fan or the PS.", cnc:"606" },
+  { code:"14", title:"Improper Input Power (αi-B)",
+    desc:"Same family as code E on the older αiPS, but wider: open phase, unbalanced phases, or wrong frequency. Check the 3-phase input voltage and connections.", cnc:"607" },
+  { code:"15", title:"PS Soft Thermal",
+    desc:"The PS calculates that its IGBT or the AC reactor is too hot.", cnc:"024" },
+  { code:"23", title:"PS Illegal Parameter",
+    desc:"Power Supply setting parameters are abnormal.", cnc:"031" },
+  { code:"24", title:"PS Hardware Error",
+    desc:"PS or its parameters abnormal, or an unsupported PS sub-module is connected.", cnc:"034" },
+  { code:"25", title:"PS External Component Error",
+    desc:"Transformer, input filter, PS cable or PS parameters abnormal.", cnc:"040" },
+  { code:"26", title:"PS PFB-R Module Alarm",
+    desc:"An alarm occurred in the PFB-R (power-failure backup module).", cnc:"041" },
+  { code:"27", title:"PS PFB-C Module Alarm",
+    desc:"An alarm occurred in the PFB-C (power-failure backup module).", cnc:"042" },
+  { code:"28", title:"PS Sub-Module Connection Error",
+    desc:"Power-failure backup modules connected wrongly.", cnc:"043" },
+  { code:"A2", title:"Communication Error Between Amplifiers (αi-B)",
+    desc:"Same fault as code P on the older αiPS. Check the CXA2A connector and cable, then replace the PS.", cnc:"604" },
 ];
 
 // ── SVM AMPLIFIER ALARM CODES (single digit on αiSV 7-segment) ─────────────
@@ -3833,32 +4761,70 @@ const PSM_ALARM_DB = [
 const SVM_ALARM_DB = [
   { code:"1", title:"Internal Fan Stopped",
     desc:"Internal inverter cooling fan stopped. Check for foreign material in fan, check fan connector, push faceplate fully home, replace fan or SVM.", cnc:"444" },
+  { code:"1", blink:true, title:"Internal Fan Slowing Down (αi-B)",
+    desc:"Blinking 1: the internal cooling fan has slowed but not stopped yet. Clean or replace the fan now, before it becomes steady 1.", cnc:"444" },
   { code:"2", title:"Control Power Undervoltage",
     desc:"24V control power supply from PSM is low. Check 3-phase input, check 24V output from PSM, check CXA2A/B cable.", cnc:"434" },
+  { code:"2", blink:true, title:"SV Driver Low Voltage",
+    desc:"Supply to the SVM's power-element driver dropped.", cnc:"015" },
+  { code:"3", title:"SV CPU Bus Failure",
+    desc:"The CPU bus inside the servo amplifier is abnormal.", cnc:"013" },
+  { code:"4", title:"SV Safe Torque-Off (STO) Circuit Fault",
+    desc:"The SVM's safe torque-off setting is wrong or its circuit is abnormal.", cnc:"012" },
   { code:"5", title:"DC Link Undervoltage",
     desc:"DC link voltage dropped below minimum. Check input voltage, DC link bar connections, SVM failure.", cnc:"435" },
   { code:"6", title:"Overheat",
     desc:"Servo amplifier overheated. Check ambient temperature, cooling conditions, motor usage conditions.", cnc:"602" },
+  { code:"7", title:"DB Relay Failure",
+    desc:"The dynamic brake relay in the SVM is abnormal. Check for a shorted power lead, then replace the SVM or the dynamic brake module and its cable.", cnc:"654" },
+  { code:"7", blink:true, title:"SV SSM Failure",
+    desc:"The SSM (sub-module) connected to the servo amplifier is abnormal.", cnc:"659" },
   { code:"8", title:"DC Link Current Alarm (L axis)",
     desc:"Abnormally large DC link current on L axis. Check motor power leads and windings for a short to ground; if clean, the SVM power stage has failed.", cnc:"600" },
+  { code:"8", blink:true, title:"SV Failure (Short)",
+    desc:"A power element inside the SVM is short-circuited.", cnc:"039" },
   { code:"8.", title:"IPM Alarm (L axis)",
     desc:"IPM alarm on L axis. Check motor and power cable insulation, motor usage conditions.", cnc:"449 / 603" },
   { code:"9", title:"DC Link Current Alarm (M axis)",
     desc:"Abnormally large DC link current on M axis. Check motor power leads and windings for a short to ground; if clean, the SVM power stage has failed.", cnc:"600" },
+  { code:"9", blink:true, title:"SV Failure (Open)",
+    desc:"The SVM's output is open because the amplifier has failed.", cnc:"037" },
   { code:"9.", title:"IPM Alarm (M axis)",
     desc:"IPM alarm on M axis. Check motor and power cable insulation, motor usage conditions.", cnc:"449 / 603" },
+  { code:"11", title:"SV Internal Serial Bus Failure",
+    desc:"Communication error inside the servo amplifier.", cnc:"017" },
+  { code:"11", blink:true, title:"SV ROM Data Failure",
+    desc:"The ROM in the servo amplifier is abnormal.", cnc:"018" },
   { code:"A", title:"DC Link Current Alarm (N axis)",
     desc:"Abnormally large DC link current on N axis. Check motor power leads and windings for a short to ground; if clean, the SVM power stage has failed.", cnc:"600" },
+  { code:"A", blink:true, title:"SV Phase Open",
+    desc:"A motor power lead is disconnected or the motor winding is open.", cnc:"036" },
   { code:"A.", title:"IPM Alarm (N axis)",
     desc:"IPM alarm on N axis. Check motor and power cable insulation, motor usage conditions.", cnc:"449 / 603" },
   { code:"b", title:"Motor Current Alarm (L axis)",
     desc:"Abnormally large motor current on L axis (inverter). Check motor and power-cable insulation for a short; verify motor-specific parameters.", cnc:"438" },
+  { code:"b", blink:true, title:"SV Ground Fault (βiSVSP-B) (L axis)",
+    desc:"Servo ground fault on the βiSVSP-B combined amplifier.", cnc:"019" },
+  { code:"b.", title:"SV Current Detection Error (L axis)",
+    desc:"The current-detection circuit in the SVM is abnormal.", cnc:"016" },
   { code:"c", title:"Motor Current Alarm (M axis)",
     desc:"Abnormally large motor current on M axis (inverter). Check motor and power-cable insulation for a short; verify motor-specific parameters.", cnc:"438" },
+  { code:"c", blink:true, title:"SV Ground Fault (βiSVSP-B) (M axis)",
+    desc:"Servo ground fault on the βiSVSP-B combined amplifier.", cnc:"019" },
+  { code:"c.", title:"SV Current Detection Error (M axis)",
+    desc:"The current-detection circuit in the SVM is abnormal.", cnc:"016" },
   { code:"d", title:"Motor Current Alarm (N axis)",
     desc:"Abnormally large motor current on N axis (inverter). Check motor and power-cable insulation for a short; verify motor-specific parameters.", cnc:"438" },
+  { code:"d", blink:true, title:"SV Ground Fault (βiSVSP-B) (N axis)",
+    desc:"Servo ground fault on the βiSVSP-B combined amplifier.", cnc:"019" },
+  { code:"d.", title:"SV Current Detection Error (N axis)",
+    desc:"The current-detection circuit in the SVM is abnormal.", cnc:"016" },
   { code:"F", title:"Radiator Fan Stopped",
     desc:"External dissipator fan stopped. Replace fan. Check fan connector.", cnc:"601" },
+  { code:"F", blink:true, title:"Radiator Fan Slowing Down (αi-B)",
+    desc:"Blinking F: the heatsink fan has slowed but not stopped yet. Clean or replace the fan now, before it becomes steady F.", cnc:"601" },
+  { code:"J", title:"SV CPU Watchdog",
+    desc:"CPU watchdog alarm inside the servo amplifier.", cnc:"014" },
   { code:"L", title:"FSSB Communication Error (COP10A)",
     desc:"FSSB optical communication error at COP10A port. Check optical cable going into this SVM.", cnc:"460" },
   { code:"P", title:"Amplifier-Module Communication Error",
@@ -3918,6 +4884,9 @@ function alarmCandidatesForCode(raw) {
   const push = (l) => l && l.forEach(a => { if (!cands.includes(a)) cands.push(a); });
   push(ALARM_CODE_INDEX.get(c));
   if (num.length >= 2) spindleCodeForms(num).forEach(f => push(ALARM_CODE_INDEX.get("#" + f)));
+  // Short form of the αi-B servo numbers: "SV24" → SV0024. (Bare "24" stays a 7-seg code.)
+  const sv = c.match(/^SV(\d{2})$/);
+  if (sv) push(ALARM_CODE_INDEX.get("SV00" + sv[1]));
   return cands;
 }
 
@@ -3984,12 +4953,13 @@ function findAmpAlarms(raw) {
     const digits = searchCode.replace(/\D/g, "");
     if (unit === "SPM" && digits && /^\d+$/.test(searchCode)) spindleCodeForms(digits).forEach(f => candidates.add(f));
     db.forEach(entry => {
-      // αiPS (PSM) codes are always single characters (1–8, A, E, H) — match
+      // Older αiPS codes are single characters (1–8, A, E, H) — match
       // them exactly so a 2-digit spindle search like "04" doesn't collapse
-      // onto PS code "4". SVM/SPM keep the leading-zero-tolerant match ("3"→"03").
+      // onto an αiPS code by accident; only 01–07 map to 1–7 (αi-B display). SVM/SPM keep the leading-zero-tolerant match ("3"→"03").
       const hit = [...candidates].some(cand =>
         unit === "PSM"
-          ? entry.code.toUpperCase() === cand.toUpperCase()
+          ? entry.code.toUpperCase() === cand.toUpperCase() ||
+            (/^0[1-7]$/.test(cand) && entry.code === cand[1])   // αi-B reads 01–07
           : ampCodeMatch(entry.code, cand));
       if (hit) {
         const cncNum = entry.cnc ? entry.cnc.split("/")[0].trim() : null;
@@ -4004,7 +4974,7 @@ function findAmpAlarms(raw) {
   const spQualified = prefixMatch && prefixMatch[1] === "SP";
   if (!prefixMatch || spQualified) {
     const ecode = spQualified ? prefixMatch[2] : q;
-    const ed = ecode.replace(/\D/g, "");
+    const ed = /^\d+$/.test(ecode) ? ecode : "";   // "E5" must not hit error 05
     SPM_ERROR_DB.forEach(entry => {
       if (ampCodeMatch(entry.code, ecode) || (ed && ampCodeMatch(entry.code, ed))) {
         results.push({ unit: "SPM", entry, cncAlarm: null, kind: "error" });
@@ -4025,9 +4995,9 @@ const CNC_TO_AMP = (() => {
   const map = {};
   const push = (num, unit, entry) => {
     if (!num) return;
-    (map[num] = map[num] || []).push({ unit, code: entry.code, title: entry.title });
+    (map[num] = map[num] || []).push({ unit, code: entry.code, title: entry.title, blink: !!entry.blink });
   };
-  [["PSM", PSM_ALARM_DB], ["SVM", SVM_ALARM_DB]].forEach(([unit, db]) => {
+  [["PSM", PSM_ALARM_DB], ["SVM", SVM_ALARM_DB], ["SPM", SPM_ALARM_DB]].forEach(([unit, db]) => {
     db.forEach(entry => {
       if (!entry.cnc) return;
       // A single LED reading can carry more than one CNC number ("449 / 603").
@@ -4040,7 +5010,7 @@ const CNC_TO_AMP = (() => {
 // Servo/position alarms the amplifier has no code for — the SVM STATUS
 // display just shows "-" (drive is healthy; the fault is raised CNC-side).
 // Dennis-confirmed set; extend as more are verified against real units.
-const SVM_DASH_ALARMS = new Set(["410", "417", "430", "436"]);
+const SVM_DASH_ALARMS = new Set(["410", "417", "430", "436", "035"]);
 
 // The five faults that light TWO faceplates at once: one physical αiPS converter
 // fault, reported on both the PS (αiPS) display and the spindle (SP) display.
@@ -4048,18 +5018,19 @@ const SVM_DASH_ALARMS = new Set(["410", "417", "430", "436"]);
 // SINGLE SOURCE OF TRUTH — redirect, cross-reference, and search pairing all
 // derive from this, so the two 7-seg codes a tech actually sees stay together.
 const PS_SP_COMBINED = [
-  { sp:"04", ps:"E", spKey:"sp9004", psKey:"sv607" }, // input open phase
-  { sp:"11", ps:"7", spKey:"sp9011", psKey:"sv439" }, // DC link overvoltage
-  { sp:"30", ps:"1", spKey:"sp9030", psKey:"sv437" }, // input overcurrent
-  { sp:"33", ps:"5", spKey:"sp9033", psKey:"sv442" }, // DC link precharge failure
-  { sp:"51", ps:"4", spKey:"sp9051", psKey:"sv433" }, // DC link undervoltage
+  { sp:"04", ps:"E", psB:"14", spKey:"sp9004", psKey:"sv607" }, // input open phase
+  { sp:"11", ps:"7", psB:"07", spKey:"sp9011", psKey:"sv439" }, // DC link overvoltage
+  { sp:"30", ps:"1", psB:"01", spKey:"sp9030", psKey:"sv437" }, // input overcurrent
+  { sp:"33", ps:"5", psB:"05", spKey:"sp9033", psKey:"sv442" }, // DC link precharge failure
+  { sp:"51", ps:"4", psB:"04", spKey:"sp9051", psKey:"sv433" }, // DC link undervoltage
   { sp:"57", ps:"H", spKey:"sp9057", psKey:"sv440" }, // regen resistor overheat / excess decel power
-  { sp:"58", ps:"3", spKey:"sp9058", psKey:"sv431" }, // converter main circuit overload
-  { sp:"59", ps:"2", spKey:"sp9059", psKey:"psfan" }, // converter cooling fan stopped
-  { sp:"b1", ps:"6", spKey:"sp9111", psKey:"sv432" }, // control power supply low voltage
+  { sp:"58", ps:"3", psB:"03", spKey:"sp9058", psKey:"sv431" }, // converter main circuit overload
+  { sp:"59", ps:"2", psB:"02", spKey:"sp9059", psKey:"psfan" }, // converter cooling fan stopped
+  { sp:"b1", ps:"6", psB:"06", spKey:"sp9111", psKey:"sv432" }, // control power supply low voltage
   { sp:"b2", ps:"8", spKey:"sp9112", psKey:"sv605" }, // excessive regenerative power
-  { sp:"b3", ps:"A", spKey:"sp9113", psKey:"sv606" }, // converter radiator fan stopped
+  { sp:"b3", ps:"A", psB:"10", spKey:"sp9113", psKey:"sv606" }, // converter radiator fan stopped
 ];
+// psB = what the newer αi-B Power Supply (2-digit display) shows for the same fault.
 const combinedBySp = (code) => PS_SP_COMBINED.find(c => c.sp === code) || null;
 const combinedByPs = (code) => PS_SP_COMBINED.find(c => c.ps === code) || null;
 
@@ -4069,7 +5040,7 @@ const SP_CONVERTER_PS = {};
 const SP_CONVERTER_REDIRECT = {};
 PS_SP_COMBINED.forEach(c => {
   SP_CONVERTER_PS[c.sp] = c.ps;
-  SP_CONVERTER_REDIRECT[c.spKey] = { psKey: c.psKey, ps: c.ps };
+  SP_CONVERTER_REDIRECT[c.spKey] = { psKey: c.psKey, ps: c.ps, psB: c.psB };
 });
 
 // Derived: CNC alarm number (e.g. "9111") → combined pair. Needed for the
@@ -4104,11 +5075,11 @@ function ampXrefForCodes(codes, type) {
 function _computeAmpXref(codes, type) {
   if (type === "PMC") return [];
   const out = [], seen = new Set();
-  const add = (unit, code, title, dash) => {
-    const k = unit + ":" + code;
+  const add = (unit, code, title, dash, blink) => {
+    const k = unit + ":" + code + (blink ? "*" : "");
     if (seen.has(k)) return;
     seen.add(k);
-    out.push({ unit, code, title, dash: !!dash });
+    out.push({ unit, code, title, dash: !!dash, blink: !!blink });
   };
   (codes || []).forEach(raw => {
     const num = String(raw).replace(/\D/g, "");
@@ -4122,9 +5093,12 @@ function _computeAmpXref(codes, type) {
       if (se) add("SPM", se.code, se.title);
       const pe = PSM_ALARM_DB.find(x => x.code === combo.ps);
       if (pe) add("PSM", pe.code, pe.title);
+      // αi-B Power Supply uses a different code for the same fault (E→14, A→10).
+      const pb = PSM_ALARM_DB.find(x => x.code === combo.psB);
+      if (pb) add("PSM", pb.code, pb.title);
     }
     (CNC_TO_AMP[num] || []).forEach(a => {
-      add(a.unit, a.code, a.title);
+      add(a.unit, a.code, a.title, false, a.blink);
       // If this is a combined PS+SP fault, also show the spindle faceplate the
       // tech sees lit at the same time (PS card shows both, same as the SP card).
       if (a.unit === "PSM") {
@@ -4166,7 +5140,7 @@ function _computeAmpXref(codes, type) {
 // Converter faults carry SV numbers but belong on the PS shelf.
 // Converter faults carry SV/CNC numbers but belong on the PS shelf.
 // 443/610 = converter (CNV) cooling-fan failure = PS 7-seg "2".
-const PS_CONVERTER_CODES = ["431","432","433","437","439","440","442","443","610","605","606","607"];
+const PS_CONVERTER_CODES = ["024","031","034","040","041","042","043","431","432","433","437","439","440","442","443","610","605","606","607"];
 function alarmCategory(a) {
   if (a.type === "PMC") return "PMC";
   if (a.type === "SP") return "SP";
@@ -4780,7 +5754,9 @@ const SEG_MAP = {
   "0":"abcdef","1":"bc","2":"abdeg","3":"abcdg","4":"bcfg","5":"acdfg",
   "6":"acdefg","7":"abc","8":"abcdefg","9":"abcdfg",
   "A":"abcefg","C":"adef","b":"cdefg","c":"deg","d":"bcdeg","E":"adefg","F":"aefg",
-  "H":"bcefg","L":"def","P":"abefg","U":"bcdef","-":"g"," ":"","":"",
+  "H":"bcefg","L":"def","P":"abefg","U":"bcdef",
+  "G":"acdef","J":"bcd","M":"abcef","‖":"bcef",   // ‖ = "11" squeezed onto the one-digit SVM display
+  "-":"g"," ":"","":"",
 };
 // Beveled polygon geometry for each segment, viewBox 0 0 52 82.
 const SEG_POLY = {
@@ -4832,7 +5808,7 @@ const SevenSegDisplay = memo(({ unit, code, scale = 1, showLabel = true, kind = 
   const bare  = raw.replace(/[.\s]/g, "");
   const dash  = bare.length > 0 && /^[-−]+$/.test(bare);
   const hasDp = raw.includes(".");
-  let main = dash ? (digitCount === 2 ? "--" : "-") : bare;
+  let main = dash ? (digitCount === 2 ? "--" : "-") : (unit === "SVM" && bare === "11") ? "‖" : bare;
   if (main.length < digitCount) main = " ".repeat(digitCount - main.length) + main; // right-justify
   if (main.length > digitCount) main = main.slice(-digitCount);
   const chars   = main.split("");
@@ -6220,10 +7196,10 @@ function AmpAlarmPage({ onNav }) {
   // Tap an amp code → open the real CNC alarm card (with checklist), not a thin
   // amp card. Every PSM/SVM entry carries its CNC alarm number (cnc:"437"…);
   // SPM 2-digit codes map to spindle alarm 90NN (56 → SP9056).
-  const openCard = (u, c) => {
+  const openCard = (u, e) => {
+    const c = e.code;
     if (!onNav) return;
-    const dbMap = { PSM: PSM_ALARM_DB, SVM: SVM_ALARM_DB, SPM: SPM_ALARM_DB };
-    const entry = (dbMap[u] || []).find(e => e.code.toUpperCase() === String(c).toUpperCase());
+    const entry = e;
     let card = null;
     if (entry && entry.cnc) {
       const num = String(entry.cnc).match(/\d+/);        // first CNC number, e.g. "437"
@@ -6238,7 +7214,10 @@ function AmpAlarmPage({ onNav }) {
   };
 
   const db = unit === "PSM" ? PSM_ALARM_DB : unit === "SVM" ? SVM_ALARM_DB : SPM_ALARM_DB;
-  const match = db.find(e => e.code.toUpperCase() === code.trim().toUpperCase());
+  // αi-B Power Supply reads 01–07 where the older αiPS reads 1–7.
+  const typed = code.trim().toUpperCase().replace(unit === "PSM" ? /^0(?=[1-7]$)/ : /$^/, "");
+  // One code can be two alarms: steady and blinking.
+  const matches = db.filter(e => e.code.toUpperCase() === typed);
 
   const unitCol = { PSM: C.fanuc, SVM: C.red, SPM: C.blue };
   const unitDim = { PSM: C.fanucDim, SVM: C.redDim, SPM: C.blueDim };
@@ -6274,7 +7253,7 @@ function AmpAlarmPage({ onNav }) {
           <SevenSegDisplay unit={unit} code={code || (unit==="SPM" ? "??" : "?")} />
           <div style={{flex:1}}>
             <div style={{fontSize:11,color:C.textSub,marginBottom:6}}>
-              {unit === "SPM" ? "Enter 2-digit code (e.g. 09, 12)" : "Enter 1-character code (e.g. 8, E, A)"}
+              {unit !== "SVM" ? null : "Two bars side by side = 11. "}{unit === "SPM" ? "Enter 2-digit code (e.g. 09, 12)" : "Enter the code (e.g. 8, E, 03, 14)"}
             </div>
             <input
               value={code}
@@ -6289,13 +7268,13 @@ function AmpAlarmPage({ onNav }) {
         </div>
 
         {/* Result — tap to open the full alarm guide */}
-        {code.trim() && match && (
-          <button onClick={() => openCard(unit, match.code)}
-            style={{width:"100%",textAlign:"left",cursor:"pointer",
+        {code.trim() && matches.map((match, mi) => (
+          <button key={mi} onClick={() => openCard(unit, match)}
+            style={{width:"100%",marginTop: mi ? 8 : 0,textAlign:"left",cursor:"pointer",
               background: unitDim[unit], border:`1px solid ${unitCol[unit]}44`,
               borderRadius:10,padding:"12px 14px"}}>
             <div style={{fontSize:16,fontWeight:700,color:unitCol[unit],marginBottom:6}}>
-              {match.title}
+              {match.title}{match.blink ? " — BLINKING" : ""}
             </div>
             <div style={{fontSize:14,color:C.textSub,lineHeight:1.65,marginBottom: match.cnc ? 8 : 0}}>
               {match.desc}
@@ -6307,8 +7286,8 @@ function AmpAlarmPage({ onNav }) {
             )}
             <div style={{marginTop:10,fontSize:13,fontWeight:700,color:unitCol[unit]}}>Open full guide →</div>
           </button>
-        )}
-        {code.trim() && !match && (
+        ))}
+        {code.trim() && matches.length === 0 && (
           <div style={{background:C.orangeDim,border:`1px solid ${C.orange}44`,
             borderRadius:10,padding:"10px 14px",fontSize:13,color:C.orange}}>
             Code "{code}" not found in {unit} alarm table.
@@ -6321,12 +7300,12 @@ function AmpAlarmPage({ onNav }) {
         color:C.textSub,marginBottom:8}}>All {unit} alarm codes</div>
       <div style={{display:"flex",flexDirection:"column",gap:6}}>
         {db.map((e,i) => (
-          <button key={i} onClick={() => openCard(unit, e.code)}
+          <button key={i} onClick={() => openCard(unit, e)}
             style={{background:C.card, border:`1px solid ${C.border}`,
               borderRadius:10,padding:"10px 12px",
               display:"flex",alignItems:"center",gap:12,
               cursor:"pointer",textAlign:"left",width:"100%"}}>
-            <SevenSegDisplay unit={unit} code={e.code} scale={0.6} />
+            <SevenSegDisplay unit={unit} code={e.code} scale={0.6} blink={!!e.blink} />
             <div style={{flex:1,minWidth:0}}>
               <div style={{fontSize:14,fontWeight:600,color:C.text,marginBottom:2}}>
                 {e.title}
@@ -6369,7 +7348,7 @@ function ConverterRedirectBanner({ alarm, onNav }) {
       </div>
       <div style={{fontSize:13, color:C.textSub, lineHeight:1.55, marginBottom:9}}>
         The spindle amp only reports it — the SPM shows the spindle number while the
-        αiPS faceplate shows <strong style={{color:C.fanuc}}>{r.ps}</strong>. The fault and the
+        αiPS faceplate shows <strong style={{color:C.fanuc}}>{r.ps}</strong>{r.psB ? ` (${r.psB} on αi-B)` : ""}. The fault and the
         fix are converter-side. Solve it on the PS card:
       </div>
       <div style={{display:"flex", alignItems:"center", gap:10, background:C.surface,
@@ -6405,13 +7384,18 @@ function AmpXrefStrip({ codes, type }) {
             style={{display:"flex", alignItems:"center", gap:11, flex:"1 1 240px",
               background:C.surface, border:`1px solid ${unitCol[l.unit]}44`,
               borderRadius:10, padding:"9px 11px"}}>
-            <SevenSegDisplay unit={l.unit} code={l.code} scale={0.68} />
+            <SevenSegDisplay unit={l.unit} code={l.code} scale={0.68} blink={l.blink} />
             <div style={{minWidth:0, flex:1}}>
-              <div style={{fontSize:12, fontWeight:600, color:C.text, lineHeight:1.4}}>{l.title}</div>
+              <div style={{fontSize:12, fontWeight:600, color:C.text, lineHeight:1.4}}>{l.title}{l.blink ? " — BLINKING" : ""}</div>
             </div>
           </div>
         ))}
       </div>
+      {links.some(l => l.unit === "PSM" && /^[1-7]$/.test(l.code)) && (
+        <div style={{fontSize:11, color:C.textSub, marginTop:8, lineHeight:1.45}}>
+          Newer αi-B Power Supply: same number with a zero in front (3 reads 03).
+        </div>
+      )}
     </div>
   );
 }
@@ -6837,7 +7821,7 @@ const AlarmRow = memo(function AlarmRow({ badges = [], title, desc, segs = [], o
         <div style={{flexShrink:0,display:"flex",alignItems:"center",gap:5}}>
           {shown.map((s,i)=>(
             <SevenSegDisplay key={i} unit={s.unit} code={s.code}
-              kind={s.kind || "alarm"} scale={0.55} showLabel={false} />
+              kind={s.kind || "alarm"} scale={0.55} showLabel={false} blink={!!s.blink} />
           ))}
           {extra > 0 && <span style={{fontSize:10,fontWeight:700,color:C.textDim}}>+{extra}</span>}
         </div>
@@ -7032,7 +8016,7 @@ function BrowsePage({ onAlarm, cat = null, onCat, onBack }) {
             badges={a.codes.filter(c=>/^[A-Za-z]*\d/.test(c)).slice(0,4)}
             title={a.title} desc={a.desc}
             segs={ampXrefForCodes(a.codes, a.type).filter(s=>!s.dash)
-                    .map(s=>({unit:s.unit, code:s.code, kind:"alarm"}))} />
+                    .map(s=>({unit:s.unit, code:s.code, blink:s.blink, kind:"alarm"}))} />
         ))}
 
         {/* Amp LED-only entries for this shelf — same card style as CNC rows */}
@@ -7341,7 +8325,7 @@ function AlarmSearch({ onResult, showHeading = true }) {
         if (seenPairs.has(pair.spKey)) return;
         seenPairs.add(pair.spKey);
         rows.push({
-          combined: true,
+          combined: true, side, psB: pair.psB,
           psEntry: PSM_ALARM_DB.find(x => x.code === pair.ps),
           spEntry: SPM_ALARM_DB.find(x => x.code === pair.sp),
           targetKey: side === "ps" ? pair.psKey : pair.spKey,
@@ -7358,7 +8342,11 @@ function AlarmSearch({ onResult, showHeading = true }) {
     setAmpResults([]);
     const amps = findAmpAlarms(code);
     const hasError = amps.some(a => a.kind === "error");
-    const cardMatches = findAllAlarmsByCode(code);
+    // "PS14" / "SV11" name the unit, so drop cards that belong to another unit.
+    const typedQ = code.trim().toUpperCase().replace(/\s/g, "");
+    const psCode = /^PS\w{1,2}$/.test(typedQ) && amps.some(a => a.unit === "PSM");
+    const cardMatches = psCode ? []
+      : findAllAlarmsByCode(code).filter(a => !/^SV\d{2}$/.test(typedQ) || a.type === "SV");
     const alarm = cardMatches[0] || null;
     const rows = buildDisplayRows(amps);
     const hasCombined = rows.some(r => r.combined);
@@ -7368,14 +8356,21 @@ function AlarmSearch({ onResult, showHeading = true }) {
     // if the same number is also an ERR LED code, and let the tech choose.
     if (cardMatches.length > 1) {
       const cardRows  = cardMatches.map(a => ({ kind: "card", card: a }));
-      const errorRows = rows.filter(r => r.kind === "error");
+      // Keep PS rows too: on αi-B the Power Supply also shows 2 digits (01, 02…).
+      const errorRows = rows.filter(r => r.kind === "error" || (r.combined ? r.side === "ps" : r.unit === "PSM"));
       setAmpResults([...cardRows, ...errorRows]);
       return;
     }
 
     // Direct CNC hit — but not when a spindle ALM/ERR ambiguity exists,
     // so the tech can pick the reading that matches the lit LED.
-    if (alarm && !hasError) { onResult(alarm.key); return; }
+    // Same for a 2-digit code the αi-B Power Supply also uses, and for "SV11"
+    // (alarm SV0011, or 7-seg 11 on the servo amp).
+    const q = code.trim().toUpperCase().replace(/\s/g, "");
+    const isPsRow = r => r.combined ? r.side === "ps" : r.unit === "PSM";
+    const twoUnits = /^\d{2}$/.test(q) && rows.some(isPsRow);
+    const svShort  = /^SV\d{2}$/.test(q) && rows.length > 0;
+    if (alarm && !hasError && !twoUnits && !svShort) { onResult(alarm.key); return; }
     // A single plain amp result with a full card → go straight there.
     // Combined faults never auto-route — we show both faceplates first.
     if (!alarm && rows.length === 1 && !hasCombined) {
@@ -7384,7 +8379,12 @@ function AlarmSearch({ onResult, showHeading = true }) {
       if (r.cncAlarm) return onResult(r.cncAlarm.key);
       return onResult("amp:" + r.unit + ":" + r.entry.code);
     }
-    if (rows.length > 0) { setAmpResults(rows); return; }
+    if (rows.length > 0) {
+      // Never hide a matching CNC card behind the display-code rows.
+      const hidden = alarm && alarm.type !== "SP" && !rows.some(r => r.cncAlarm === alarm);
+      setAmpResults(hidden ? [{ kind: "card", card: alarm }, ...rows] : rows);
+      return;
+    }
     if (alarm) { onResult(alarm.key); return; }
     onResult("notfound");
   };
@@ -7430,7 +8430,9 @@ function AlarmSearch({ onResult, showHeading = true }) {
             const mixed = plain.some(r=>r.kind==="error") && plain.some(r=>r.kind!=="error");
             return (
               <div style={{fontSize:12,fontWeight:600,color:C.text,marginBottom:8,lineHeight:1.5}}>
-                {anyCombined
+                {anyCombined && ampResults.length > 1
+                  ? <>Code <span style={{color:C.fanuc,fontFamily:"monospace"}}>"{code}"</span> shows on more than one display — which one are you reading?</>
+                  : anyCombined
                   ? <>Code <span style={{color:C.fanuc,fontFamily:"monospace"}}>"{code}"</span> is a converter fault — it lights two displays at once:</>
                   : mixed
                   ? <>Code <span style={{color:C.fanuc,fontFamily:"monospace"}}>"{code}"</span> — is the <span style={{color:C.red}}>ALM</span> or the <span style={{color:C.orange}}>ERR</span> LED lit on the unit?</>
@@ -7487,7 +8489,7 @@ function AlarmSearch({ onResult, showHeading = true }) {
                         <span style={{fontSize:13,fontWeight:600,color:C.text}}>{title}</span>
                       </div>
                       <div style={{fontSize:11,color:C.textSub,lineHeight:1.4}}>
-                        PS shows <strong style={{color:C.fanuc}}>{r.psEntry.code}</strong>, spindle shows <strong style={{color:C.blue}}>{r.spEntry.code}</strong> — same converter fault.
+                        PS shows <strong style={{color:C.fanuc}}>{r.psEntry.code}</strong>{r.psB ? ` (${r.psB} on αi-B)` : ""}, spindle shows <strong style={{color:C.blue}}>{r.spEntry.code}</strong> — same converter fault.
                       </div>
                     </div>
                     <span style={{color:C.fanuc,fontSize:18}}>›</span>
@@ -7497,7 +8499,7 @@ function AlarmSearch({ onResult, showHeading = true }) {
               // ── Plain single-unit result ──
               const isError = r.kind === "error";
               const accent  = isError ? C.orange : unitCol[r.unit];
-              const cncPrefix = r.unit === "SPM" ? "SP9" : "SV0";
+              const cncPrefix = r.unit === "SPM" ? "SP" : "SV0";
               const open = () => {
                 if (isError) return onResult("err:SPM:" + r.entry.code);
                 if (r.cncAlarm) return onResult(r.cncAlarm.key);
@@ -7509,7 +8511,7 @@ function AlarmSearch({ onResult, showHeading = true }) {
                     border:`1px solid ${accent}44`,
                     borderRadius:10, padding:"12px 14px", display:"flex", alignItems:"center", gap:12,
                     cursor:"pointer", textAlign:"left", width:"100%"}}>
-                  <SevenSegDisplay unit={r.unit} code={r.entry.code} kind={r.kind} scale={0.62} />
+                  <SevenSegDisplay unit={r.unit} code={r.entry.code} kind={r.kind} scale={0.62} blink={!!r.entry.blink} />
                   <div style={{flex:1}}>
                     <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:2,flexWrap:"wrap"}}>
                       <span style={{fontSize:9,fontWeight:800,letterSpacing:0.5,padding:"1px 5px",
@@ -7517,7 +8519,7 @@ function AlarmSearch({ onResult, showHeading = true }) {
                         {isError ? "ERR" : "ALM"}
                       </span>
                       <span style={{fontSize:13,fontWeight:600,color:C.text}}>
-                        {isError ? "SP error" : r.unit} — {r.entry.title}
+                        {isError ? "SP error" : r.unit} — {r.entry.title}{r.entry.blink ? " — BLINKING" : ""}
                       </span>
                     </div>
                     <div style={{fontSize:11,color:C.textSub,lineHeight:1.4}}>
