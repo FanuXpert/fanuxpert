@@ -51,11 +51,34 @@ const ALARM_DB = [
   // ── OT ALARMS ─────────────────────────────────────────────────────────────
   {
     key: "ot500",
-    codes: ["500","501","OT0500","OT0501"],
+    codes: ["506","507","OT0506","OT0507"],
     title: "Hardware Overtravel",
     desc: "Hardware OT limit switch activated — axis at mechanical travel limit",
     type: "OT", severity: "med",
   },
+
+  { key:"ot_soft1", codes:["500","501","OT0500","OT0501"], title:"Software Overtravel (Stroke Limit 1)",
+    desc:"500 = positive side, 501 = negative side. The axis passed the software limit set in the CNC, not a limit switch",
+    type:"OT", severity:"med",
+    summary:"Jog the axis back in the opposite direction and press RESET. No limit switch is involved.",
+    context:"The limits are parameters 1320 (positive) and 1321 (negative), measured from the machine zero. If the limit switch itself tripped, the alarm is 506 / 507.",
+    steps:[
+      { title:"Jog the axis away from the limit",
+        detail:"500: move in the negative direction. 501: move in the positive direction. Use HANDLE mode, then press RESET." },
+      { title:"Compare the real position with the machine coordinate",
+        detail:"Is the axis really near the end of travel? If yes, go to the program step. If it is far from the end, the CNC has the wrong zero, so go to the zero step." },
+      { title:"Really at the end: check what sent it there",
+        detail:"Check the program, the work offset (G54 and up), and the tool offset. A wrong offset is the usual reason in automatic mode." },
+      { title:"Not at the end: check the zero position",
+        detail:"Suspect a lost or wrong zero after a battery, pulsecoder, or motor job. Redo the reference return (see alarm 300).",
+        warn:"Don't widen the soft limits to get past this. With a wrong zero, the soft limit no longer protects the machine." },
+      { title:"Check parameters 1320 and 1321",
+        detail:"Compare with the backup. Some machines switch to a second set, 1326 and 1327, when the EXLM signal (G007.6) is on." },
+      { title:"Can't move in either direction?",
+        detail:"The machine builder may use the RLSOT signal (G007.7) to release stroke limit 1. Check the builder's manual.",
+        warn:"With the limit released, only the hardware switch protects the axis. Move slowly by handle." },
+    ],
+    source:"B-64115EN App. A (7) and §3 (G007), B-64695EN App. A.1 (6). Step order is field practice." },
 
   // ── COMMUNICATION / I/O ALARMS (RS-232 reader/puncher) ────────────────────
   { key:"io_rs232", codes:["85","86","87","085","086","087","PS085","PS086","PS087"],
@@ -6851,7 +6874,7 @@ function Dgn358Page() {
         { title:"Monitor *ESP in PMC — address is always X8.4",
           detail:"SYSTEM → PMC → STATUS → search X8.4. This is the *ESP input signal — it must read 1 when the chain is fully closed. If it reads 0 with all buttons released, trace which physical input is holding the chain open. Also check that the I/O module reading X8.4 is healthy — a faulty I/O module can report 0 even when the physical signal is present." },
         { title:"Check OT limit switches — use OT release button if available",
-          detail:"OT limit switches are wired in series with the E-stop chain on most machines. If OT0500 or OT0501 is also active, clear the OT alarm first. Some machines have a dedicated OT RELEASE button on the operator panel — hold it while jogging the axis away from the limit, then release." },
+          detail:"OT limit switches are wired in series with the E-stop chain on most machines. If OT0506 or OT0507 is also active, clear the OT alarm first. Some machines have a dedicated OT RELEASE button on the operator panel — hold it while jogging the axis away from the limit, then release." },
       ],
     },
     {
@@ -7488,14 +7511,14 @@ function SV417Card() {
   );
 }
 
-// ── ALARM CARD: OT0500 / OT0501 ─────────────────────────────────
+// ── ALARM CARD: OT0506 / OT0507 ─────────────────────────────────
 function OTCard() {
   const [dir, setDir] = useState(null);
 
   const jogDetail = dir === "pos"
-    ? "OT0500 = positive limit hit. Hold OT RELEASE and, in HANDLE mode, jog the axis in the NEGATIVE (−) direction. Move 10–20 mm clear of the switch."
+    ? "OT0506 = positive limit hit. Hold OT RELEASE and, in HANDLE mode, jog the axis in the NEGATIVE (−) direction. Move 10–20 mm clear of the switch."
     : dir === "neg"
-    ? "OT0501 = negative limit hit. Hold OT RELEASE and, in HANDLE mode, jog the axis in the POSITIVE (+) direction. Move 10–20 mm clear of the switch."
+    ? "OT0507 = negative limit hit. Hold OT RELEASE and, in HANDLE mode, jog the axis in the POSITIVE (+) direction. Move 10–20 mm clear of the switch."
     : "Hold OT RELEASE and jog the axis in the direction AWAY from the switch that tripped. If unsure, try one direction slowly — it moves if correct, stays blocked if wrong.";
 
   const rawSteps = [
@@ -7525,11 +7548,11 @@ function OTCard() {
       <div style={{background:`linear-gradient(135deg,${C.orangeDim},#0a0a0a)`,
         border:`1px solid ${C.orange}44`,borderRadius:14,padding:"14px 16px",marginBottom:14}}>
         <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:8}}>
-          <Badge label="OT0500" />
-          <Badge label="OT0501" />
+          <Badge label="OT0506" />
+          <Badge label="OT0507" />
         </div>
         <div style={{fontSize:18,fontWeight:700,color:C.text,letterSpacing:-0.3,marginBottom:4}}>Hardware Overtravel</div>
-        <div style={{fontSize:12,color:C.textSub,lineHeight:1.5}}>OT0500 = positive direction hit · OT0501 = negative direction hit</div>
+        <div style={{fontSize:12,color:C.textSub,lineHeight:1.5}}>OT0506 = positive direction hit · OT0507 = negative direction hit</div>
       </div>
 
       {/* Direction selector — affects step 3 detail text */}
@@ -7537,8 +7560,8 @@ function OTCard() {
         <div style={{fontSize:11,color:C.textSub,marginBottom:8}}>Which alarm? (updates the jog direction)</div>
         <div style={{display:"flex",gap:8}}>
           {[
-            { key:"pos", label:"OT0500 — Positive" },
-            { key:"neg", label:"OT0501 — Negative" },
+            { key:"pos", label:"OT0506 — Positive" },
+            { key:"neg", label:"OT0507 — Negative" },
           ].map(d => (
             <button key={d.key} onClick={() => setDir(d.key)}
               style={{flex:1,padding:"10px 8px",borderRadius:8,fontSize:12,fontWeight:600,cursor:"pointer",
@@ -7554,7 +7577,7 @@ function OTCard() {
       <div style={{background:C.redDim,border:`1px solid ${C.red}44`,borderRadius:10,
         padding:"10px 14px",marginBottom:14,fontSize:13,color:"#ffaaaa",lineHeight:1.6}}>
         <strong>Jog in the OPPOSITE direction from the OT that tripped.</strong><br/>
-        OT0500 (+) → jog negative. OT0501 (−) → jog positive.
+        OT0506 (+) → jog negative. OT0507 (−) → jog positive.
         Moving toward the active OT switch will be blocked by the controller.
       </div>
 
@@ -7593,7 +7616,7 @@ function EspCard() {
     },
     {
       title: "Check the overtravel switches in the chain",
-      detail: "On most machines the OT limit switches sit in the EMG chain. If OT0500 or OT0501 is also active, clear that first — EMG stays open while an overtravel is tripped.",
+      detail: "On most machines the OT limit switches sit in the EMG chain. If OT0506 or OT0507 is also active, clear that first — EMG stays open while an overtravel is tripped.",
     },
     {
       title: "Check the other inputs the MTB wired into the chain",
